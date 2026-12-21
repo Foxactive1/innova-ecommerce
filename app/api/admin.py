@@ -73,7 +73,7 @@ def atualizar_status_pedido(pedido_id):
 
     novo_status = data.get("status")
     observacao = data.get("observacao")
-    allowed_statuses = {"pendente", "confirmado", "processando", "enviado", "entregue", "cancelado"}
+    allowed_statuses = {"pendente", "confirmado", "processando", "enviado", "entregue"}
     if novo_status not in allowed_statuses:
         return api_response(False, "Status de pedido inválido.", status_code=400)
 
