@@ -24,4 +24,5 @@ jobs:
       - name: Run tests
         env:
           FLASK_ENV: testing
+          PYTHONPATH: .
         run: pytest -q
