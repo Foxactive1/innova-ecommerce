@@ -56,6 +56,7 @@ def register_commands(app):
     def create_admin():
         """Cria ou promove uma conta administrativa de forma interativa."""
         import click
+        from app.extensions import db
         from app.models.usuario import Usuario
         from app.utils.validators import validate_email, validate_password_strength
 
