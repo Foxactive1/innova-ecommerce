@@ -28,13 +28,14 @@ class AsaasService:
         return api_key, base_url
 
     @classmethod
-    def _request(cls, method, path, *, payload=None):
+    def _request(cls, method, path, *, payload=None, params=None):
         api_key, base_url = cls._settings()
         try:
             response = requests.request(
                 method,
                 f"{base_url}/{path.lstrip('/')}",
                 json=payload,
+                params=params,
                 headers={
                     "access_token": api_key,
                     "Content-Type": "application/json",
@@ -59,12 +60,19 @@ class AsaasService:
             raise AsaasError("Resposta inválida recebida do gateway.") from exc
 
     @classmethod
-    def criar_cobranca_hospedada(cls, pedido, usuario):
-        """Cria cliente e cobrança UNDEFINED com seleção de PIX/cartão no Asaas."""
+    def _obter_ou_criar_cliente(cls, usuario):
+        reference = f"innovaecom-user-{usuario.id}"
+        result = cls._request(
+            "GET", "/customers", params={"externalReference": reference, "limit": 1}
+        )
+        customers = result.get("data") or []
+        if customers and customers[0].get("id"):
+            return customers[0]["id"]
+
         customer_payload = {
             "name": usuario.nome,
             "email": usuario.email,
-            "externalReference": f"innovaecom-user-{usuario.id}",
+            "externalReference": reference,
         }
         if usuario.cpf:
             customer_payload["cpfCnpj"] = usuario.cpf
@@ -75,7 +83,12 @@ class AsaasService:
         customer_id = customer.get("id")
         if not customer_id:
             raise AsaasError("O gateway não retornou o identificador do cliente.")
+        return customer_id
 
+    @classmethod
+    def criar_cobranca_hospedada(cls, pedido, usuario):
+        """Cria cobrança UNDEFINED com seleção de PIX/cartão no Asaas."""
+        customer_id = cls._obter_ou_criar_cliente(usuario)
         amount = Decimal(str(pedido.total)).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
         )

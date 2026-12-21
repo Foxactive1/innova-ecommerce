@@ -12,13 +12,9 @@ from app.models.pedido import Pedido
 webhooks_bp = Blueprint("webhooks", __name__)
 
 PAYMENT_EVENTS = {
-    "PAYMENT_CONFIRMED",
-    "PAYMENT_RECEIVED",
-    "PAYMENT_OVERDUE",
-    "PAYMENT_REFUNDED",
-    "PAYMENT_PARTIALLY_REFUNDED",
-    "PAYMENT_DELETED",
-    "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
+    "PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE",
+    "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED",
+    "PAYMENT_DELETED", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
 }
 
 
@@ -50,26 +46,40 @@ def asaas_webhook():
 
         if event_type in PAYMENT_EVENTS and payment_id:
             pedido = Pedido.query.filter_by(transacao_id=payment_id).with_for_update().first()
-            # Fallback para eventos que cheguem após uma falha ao persistir o ID
-            # da cobrança local: externalReference é o número imutável do pedido.
             external_reference = payment.get("externalReference")
             if pedido is None and external_reference:
-                pedido = Pedido.query.filter_by(numero_pedido=external_reference).with_for_update().first()
+                pedido = Pedido.query.filter_by(
+                    numero_pedido=external_reference
+                ).with_for_update().first()
                 if pedido and not pedido.transacao_id:
                     pedido.transacao_id = str(payment_id)
 
-            if pedido and pedido.status_pagamento != "pago":
-                if event_type == "PAYMENT_RECEIVED":
+            if pedido:
+                estado = pedido.status_pagamento
+                estados_finais = {"estornado", "estorno_parcial"}
+                if event_type == "PAYMENT_RECEIVED" and estado not in estados_finais:
                     pedido.status_pagamento = "pago"
-                    pedido.status = "confirmado"
                     pedido.data_pagamento = datetime.now(timezone.utc)
-                elif event_type == "PAYMENT_CONFIRMED":
+                    # Se o pedido já foi cancelado e o estoque reposto, não o
+                    # confirme automaticamente: exige conciliação operacional.
+                    pedido.status = (
+                        "revisao_pagamento" if pedido.status == "cancelado" else "confirmado"
+                    )
+                elif event_type == "PAYMENT_CONFIRMED" and estado not in {
+                    "pago", "estornado", "estorno_parcial"
+                }:
                     pedido.status_pagamento = "confirmado"
-                elif event_type == "PAYMENT_OVERDUE":
+                elif event_type == "PAYMENT_OVERDUE" and estado not in {
+                    "confirmado", "pago", "estornado", "estorno_parcial"
+                }:
                     pedido.status_pagamento = "vencido"
-                elif event_type in {"PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED"}:
+                elif event_type == "PAYMENT_REFUNDED":
                     pedido.status_pagamento = "estornado"
-                elif event_type in {"PAYMENT_DELETED", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED"}:
+                elif event_type == "PAYMENT_PARTIALLY_REFUNDED":
+                    pedido.status_pagamento = "estorno_parcial"
+                elif event_type in {
+                    "PAYMENT_DELETED", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED"
+                } and estado not in {"confirmado", "pago", "estornado", "estorno_parcial"}:
                     pedido.status_pagamento = "falhou"
 
         db.session.commit()
