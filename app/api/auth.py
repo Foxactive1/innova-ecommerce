@@ -3,6 +3,7 @@ from flask import Blueprint, request
 from flask_jwt_extended import get_jwt, get_jwt_identity, jwt_required
 
 from app.api.helpers import api_response
+from app.extensions import limiter
 from app.services.auth_service import AuthService
 from app.utils.validators import validate_email, validate_password_strength
 
@@ -15,6 +16,7 @@ def _json_payload():
 
 
 @auth_bp.route("/login", methods=["POST"])
+@limiter.limit("5 per minute")
 def login():
     data = _json_payload()
     if data is None:
@@ -36,6 +38,7 @@ def login():
 
 
 @auth_bp.route("/registro", methods=["POST"])
+@limiter.limit("3 per hour")
 def registro():
     data = _json_payload()
     if data is None:
@@ -81,5 +84,10 @@ def logout():
 
 @auth_bp.route("/verificar-email/<token>", methods=["GET"])
 def verificar_email(token):
-    sucesso, mensagem = AuthService.verificar_email(token)
-    return api_response(sucesso, mensagem)
+    # Não aceitar um access/refresh token como token de verificação.
+    # A emissão/validação de token com finalidade própria ainda não foi implementada.
+    return api_response(
+        False,
+        "Verificação de e-mail ainda não está configurada.",
+        status_code=503,
+    )
