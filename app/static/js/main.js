@@ -216,12 +216,23 @@
 
             const grid = document.getElementById("categoriesGrid");
             if (grid) {
+                const categoryIcon = (name) => {
+                    const value = String(name || "").toLowerCase();
+                    if (/eletr|inform|tecn|comput/.test(value)) return "fa-laptop";
+                    if (/moda|roup|vest|cal[cç]/.test(value)) return "fa-shirt";
+                    if (/casa|decor|m[oó]vel/.test(value)) return "fa-house";
+                    if (/beleza|cosm|perf/.test(value)) return "fa-wand-magic-sparkles";
+                    if (/esport|fitness/.test(value)) return "fa-dumbbell";
+                    if (/livro|papel|escrit/.test(value)) return "fa-book";
+                    if (/mercado|alimento|comida/.test(value)) return "fa-basket-shopping";
+                    return "fa-tag";
+                };
                 grid.innerHTML = categories.slice(0, 8).map((category) => `
                     <div class="col-6 col-md-3">
-                        <a class="card category-card h-100 text-decoration-none text-center p-3"
-                           href="/produtos?categoria=${Number(category.id)}">
-                            <i class="fa-solid fa-tag fa-2x text-primary mb-2"></i>
-                            <strong>${escapeHtml(category.nome)}</strong>
+                        <a class="category-tile" href="/produtos?categoria=${Number(category.id)}">
+                            <span class="category-icon"><i class="fa-solid ${categoryIcon(category.nome)}"></i></span>
+                            <span>${escapeHtml(category.nome)}</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square ms-auto small text-muted"></i>
                         </a>
                     </div>`).join("");
             }
@@ -264,36 +275,35 @@
         renderProducts(products, containerId, columnClass = "col-md-3 col-6 mb-4") {
             const container = document.getElementById(containerId);
             if (!container) return;
-
             if (!products.length) {
-                container.innerHTML = '<div class="col-12 text-center py-4 text-muted">Nenhum produto disponível no momento.</div>';
+                container.innerHTML = '<div class="col-12 text-center py-5"><i class="fa-solid fa-box-open fs-2 text-muted mb-3"></i><p class="text-muted mb-0">Nenhum produto disponível no momento.</p></div>';
                 return;
             }
-
             container.innerHTML = products.map((product) => {
                 const productId = Number(product.id);
                 const name = escapeHtml(product.nome || "Produto");
                 const image = escapeHtml(safeImageUrl(product.imagem_principal || product.imagem_url));
-                const description = escapeHtml(product.descricao_curta || "");
+                const description = escapeHtml(product.descricao_curta || "Confira os detalhes deste produto.");
                 const price = Number(product.preco_final ?? product.preco ?? 0);
-                const formattedPrice = new Intl.NumberFormat("pt-BR", {
-                    style: "currency", currency: "BRL"
-                }).format(price);
-
+                const formattedPrice = new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"}).format(price);
                 return `
                     <div class="${columnClass}">
                         <article class="card product-card h-100">
-                            <img src="${image}" class="card-img-top" alt="${name}"
-                                 loading="lazy" style="height: 190px; object-fit: contain;">
+                            <a class="product-card-media" href="/produtos/${productId}" aria-label="Ver ${name}">
+                                <img src="${image}" alt="${name}" loading="lazy">
+                                <span class="product-card-tag"><i class="fa-solid fa-check-circle me-1"></i>Disponível no catálogo</span>
+                            </a>
                             <div class="card-body d-flex flex-column">
-                                <h6 class="card-title">${name}</h6>
-                                <p class="card-text text-muted small">${description}</p>
-                                <strong class="text-primary mb-3">${formattedPrice}</strong>
-                                <button type="button" class="btn btn-outline-primary w-100 mt-auto add-to-cart"
-                                        data-product-id="${productId}">
-                                    <i class="fa-solid fa-cart-plus me-1"></i> Adicionar
-                                </button>
-                                <a href="/produtos/${productId}" class="btn btn-primary w-100 mt-2">Ver detalhes</a>
+                                <div class="product-card-kicker">INNOVA SELECTION</div>
+                                <h3 class="product-card-title"><a href="/produtos/${productId}">${name}</a></h3>
+                                <p class="product-card-description">${description}</p>
+                                <div class="mt-auto">
+                                    <div class="product-card-price">${formattedPrice}</div>
+                                    <div class="d-flex gap-2 mt-3">
+                                        <a href="/produtos/${productId}" class="btn btn-light flex-grow-1 product-details-btn">Detalhes</a>
+                                        <button type="button" class="btn btn-primary product-add-btn add-to-cart" data-product-id="${productId}" aria-label="Adicionar ${name} ao carrinho"><i class="fa-solid fa-cart-plus"></i><span class="d-none d-xl-inline ms-1">Adicionar</span></button>
+                                    </div>
+                                </div>
                             </div>
                         </article>
                     </div>`;
