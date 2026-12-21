@@ -13,9 +13,10 @@ Defina no ambiente do backend:
 - `ASAAS_ENABLED=false` até concluir a homologação.
 - `ASAAS_BASE_URL=https://api-sandbox.asaas.com/v3` para Sandbox.
 - `ASAAS_API_KEY`: chave privada do mesmo ambiente.
-- `ASAAS_WEBHOOK_TOKEN`: token aleatório exclusivo, de 32 a 255 caracteres, sem espaços. Não reutilize a API Key.\n- O CPF/CNPJ é obrigatório para criar um pagador novo; o checkout solicita esse dado apenas quando o cadastro Asaas ainda não existe.
+- `ASAAS_WEBHOOK_TOKEN`: token aleatório exclusivo, de 32 a 255 caracteres, sem espaços. Não reutilize a API Key.
+- O CPF/CNPJ é obrigatório para criar um pagador novo; o checkout solicita esse dado apenas quando o cadastro Asaas ainda não existe.
 
-Em Produção, substitua a URL pela base oficial `https://api.asaas.com/v3` e utilize a chave de Produção correspondente. Nunca exponha essas variáveis no frontend ou no repositório.
+Permissões mínimas da chave: CUSTOMER:READ, CUSTOMER:WRITE e PAYMENT:WRITE; para estornos, também PAYMENT_REFUND:WRITE. Em Produção, substitua a URL pela base oficial `https://api.asaas.com/v3` e utilize a chave de Produção correspondente. Nunca exponha essas variáveis no frontend ou no repositório.
 
 ## Migration
 
@@ -34,7 +35,7 @@ Cadastre no painel Asaas a URL pública final:
 - Versão da API: 3.
 - Tipo de envio: sequencial.
 - Auth Token: exatamente o valor configurado em `ASAAS_WEBHOOK_TOKEN`.
-- Eventos: `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`, `PAYMENT_REFUNDED`, `PAYMENT_PARTIALLY_REFUNDED`, `PAYMENT_DELETED` e `PAYMENT_CREDIT_CARD_CAPTURE_REFUSED`.
+- Eventos: `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`, `PAYMENT_REFUNDED`, `PAYMENT_PARTIALLY_REFUNDED`, `PAYMENT_DELETED`, `PAYMENT_CREDIT_CARD_CAPTURE_REFUSED`, `PAYMENT_REFUND_IN_PROGRESS` e `PAYMENT_REFUND_DENIED`.
 
 O Asaas envia o token no header `asaas-access-token`. Esse token é diferente da API Key. O endpoint persiste o ID do evento com restrição única e responde duplicatas sem repetir a regra de negócio.
 
