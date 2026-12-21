@@ -45,6 +45,15 @@
                     </div>
                 </form>
                 <div class="navbar-nav ms-auto align-items-center gap-3">
+                    {% if session.get('admin_user_id') %}
+                    <a href="{{ url_for('admin.dashboard') }}" class="nav-link text-primary fw-semibold">
+                        <i class="fa-solid fa-gauge-high me-1"></i> Painel Admin
+                    </a>
+                    <form method="post" action="{{ url_for('admin.logout') }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Sair do Admin</button>
+                    </form>
+                    {% endif %}
                     <div class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
                             <i class="fa-solid fa-layer-group me-1"></i> Categorias

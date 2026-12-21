@@ -25,7 +25,7 @@ def admin_required():
         def wrapped(*args, **kwargs):
             user_id = get_jwt_identity()
             usuario = Usuario.query.get(user_id)
-            if not usuario or not usuario.admin:
+            if not usuario or not usuario.ativo or not usuario.admin:
                 return api_response(
                     False,
                     "Acesso negado. Apenas administradores.",

@@ -65,8 +65,11 @@ class Config:
 
     WTF_CSRF_ENABLED = True
     WTF_CSRF_CHECK_DEFAULT = True
+    SESSION_COOKIE_NAME = "innovaecom_session"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
+    SESSION_REFRESH_EACH_REQUEST = True
     TIMEZONE = timezone.utc
 
 
