@@ -81,3 +81,44 @@ def test_admin_refund_rejects_amount_above_order_total(app, client, monkeypatch)
         json={"valor": "100.00", "descricao": "Devolução acima do pedido"},
     )
     assert response.status_code == 400
+
+
+
+def test_admin_session_can_request_full_refund_from_order_page(app, client, monkeypatch):
+    with app.app_context():
+        admin = Usuario(
+            nome="Admin Web", email="admin-web-refund@example.test",
+            senha_hash="unused", ativo=True, admin=True,
+        )
+        db.session.add(admin)
+        db.session.flush()
+        pedido = Pedido(
+            usuario_id=admin.id, subtotal=Decimal("80.00"),
+            desconto=Decimal("0.00"), frete=Decimal("0.00"),
+            total=Decimal("80.00"), endereco_entrega={"cep": "14400000"},
+            metodo_pagamento="asaas", status="confirmado",
+            status_pagamento="pago", transacao_id="pay_web_refund_1",
+        )
+        db.session.add(pedido)
+        db.session.commit()
+        pedido_id = pedido.id
+        admin_id = admin.id
+
+    app.config["WTF_CSRF_ENABLED"] = False
+    with client.session_transaction() as session:
+        session["admin_user_id"] = admin_id
+
+    calls = {}
+    monkeypatch.setattr(
+        AsaasService, "solicitar_estorno",
+        lambda payment_id, **kwargs: calls.update(payment_id=payment_id, **kwargs) or {"status": "PENDING"},
+    )
+    response = client.post(
+        f"/admin/pedidos/{pedido_id}/estorno",
+        data={"descricao": "Cancelamento solicitado pelo comprador", "valor": ""},
+    )
+    assert response.status_code == 302
+    assert calls["payment_id"] == "pay_web_refund_1"
+    assert calls["value"] is None
+    with app.app_context():
+        assert db.session.get(Pedido, pedido_id).status_pagamento == "estorno_solicitado"
