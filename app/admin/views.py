@@ -1,10 +1,12 @@
 # app/admin/views.py
-from flask import render_template, request, redirect, url_for, flash, session
+from decimal import Decimal, InvalidOperation
+from flask import current_app, render_template, request, redirect, url_for, flash, session
 from app.admin import admin_bp
 from app.admin.decorators import admin_required
 from app.services.admin_service import AdminService
 from app.services.produto_service import ProdutoService
 from app.services.pedido_service import PedidoService
+from app.services.asaas_service import AsaasError, AsaasService
 from app.extensions import db, limiter
 from app.services.auth_service import AuthService
 from app.models.usuario import Usuario
@@ -255,3 +257,55 @@ def relatorios():
     }
     
     return render_template('admin/relatorios.html', relatorios=relatorios)
+
+
+@admin_bp.route("/pedidos/<int:pedido_id>/estorno", methods=["POST"])
+@admin_required
+def solicitar_estorno_admin(pedido_id):
+    """Solicita estorno a partir da área administrativa protegida por sessão e CSRF."""
+    pedido = Pedido.query.filter_by(id=pedido_id).first()
+    if not pedido:
+        flash("Pedido não encontrado.", "danger")
+        return redirect(url_for("admin.pedidos"))
+
+    if pedido.metodo_pagamento != "asaas" or not pedido.transacao_id:
+        flash("Este pedido não possui uma cobrança Asaas vinculada.", "warning")
+        return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
+
+    if pedido.status_pagamento not in {"pago", "confirmado", "estorno_parcial"}:
+        flash("Somente pagamentos confirmados podem ser estornados.", "warning")
+        return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
+
+    descricao = request.form.get("descricao", "").strip()
+    if len(descricao) < 3:
+        flash("Informe o motivo do estorno.", "danger")
+        return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
+
+    valor_raw = request.form.get("valor", "").strip()
+    valor = None
+    if valor_raw:
+        try:
+            valor = Decimal(valor_raw.replace(",", ".")).quantize(Decimal("0.01"))
+        except (InvalidOperation, ValueError):
+            flash("Valor de estorno inválido.", "danger")
+            return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
+        if valor <= 0 or valor > pedido.total:
+            flash("O valor deve ser positivo e não pode exceder o total do pedido.", "danger")
+            return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
+
+    try:
+        AsaasService.solicitar_estorno(
+            pedido.transacao_id, value=valor, description=descricao
+        )
+        pedido.status_pagamento = "estorno_solicitado"
+        db.session.commit()
+        flash("Estorno solicitado. A confirmação será atualizada pelo Webhook Asaas.", "success")
+    except AsaasError as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Falha ao solicitar estorno do pedido %s.", pedido.id)
+        flash("Não foi possível solicitar o estorno.", "danger")
+
+    return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
