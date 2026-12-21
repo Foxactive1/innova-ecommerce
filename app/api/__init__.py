@@ -5,12 +5,12 @@ from app.extensions import csrf
 
 
 def register_api_blueprints(app):
-    """Registra os endpoints REST e isenta a API de CSRF baseado em formulário.
+    """Registra os endpoints REST e isenta a API do CSRF baseado em formulário.
 
-    A API autentica por Bearer token no header Authorization. CSRF continua ativo
-    para formulários web e não deve bloquear chamadas REST autenticadas por header.
+    A API autentica por Bearer token no header Authorization. A proteção CSRF
+    permanece habilitada para formulários web tradicionais.
     """
-    from app.api.admin import admin_bp
+    from app.api.admin import admin_api_bp
     from app.api.auth import auth_bp
     from app.api.carrinho import carrinho_bp
     from app.api.categorias import categorias_bp
@@ -27,7 +27,7 @@ def register_api_blueprints(app):
         (carrinho_bp, "/api/carrinho"),
         (pedidos_bp, "/api/pedidos"),
         (cupons_bp, "/api/cupons"),
-        (admin_bp, "/api/admin"),
+        (admin_api_bp, "/api/admin"),
     ]
 
     for blueprint, prefix in blueprints:
