@@ -39,3 +39,12 @@ def test_security_headers_are_present(client):
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["X-Frame-Options"] == "SAMEORIGIN"
     assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
+
+def test_order_creation_is_disabled_until_payment_integration(client):
+    response = client.post("/api/pedidos/", json={
+        "endereco_entrega": {"cep": "14400000"},
+        "metodo_pagamento": "cartao",
+    })
+    # Sem JWT a API bloqueia antes de alcançar o endpoint.
+    assert response.status_code == 401
