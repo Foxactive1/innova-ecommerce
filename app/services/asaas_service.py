@@ -61,7 +61,7 @@ class AsaasService:
         if customers and customers[0].get("id"):
             return customers[0]["id"]
 
-        cpf = re.sub(r"\\D", "", str(usuario.cpf or cpf_cnpj or ""))
+        cpf = re.sub(r"\D", "", str(usuario.cpf or cpf_cnpj or ""))
         if len(cpf) not in (11, 14):
             raise AsaasError("Informe um CPF ou CNPJ válido para cadastrar o pagador.")
 

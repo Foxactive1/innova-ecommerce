@@ -17,7 +17,6 @@ def listar_pedidos():
     user_id = get_jwt_identity()
     pagina = max(request.args.get("pagina", 1, type=int), 1)
     por_pagina = min(max(request.args.get("por_pagina", 10, type=int), 1), 100)
-
     paginacao = PedidoService.listar_pedidos_usuario(user_id, pagina, por_pagina)
     return api_response(True, "Pedidos carregados", {
         "pedidos": [pedido.to_dict(include_items=False) for pedido in paginacao.items],
@@ -30,7 +29,6 @@ def listar_pedidos():
 @pedidos_bp.route("/", methods=["POST"])
 @jwt_required()
 def criar_pedido():
-    # Mantido desabilitado: a rota antiga não garantia pagamento.
     return api_response(
         False,
         "Utilize o endpoint /checkout para iniciar um pagamento seguro.",
@@ -69,13 +67,13 @@ def iniciar_checkout():
         return api_response(False, erro, status_code=400)
 
     try:
-        cobranca = AsaasService.criar_cobranca_hospedada(\n            pedido, usuario, cpf_cnpj=payload.get("cpf_cnpj")\n        )
+        cobranca = AsaasService.criar_cobranca_hospedada(
+            pedido, usuario, cpf_cnpj=payload.get("cpf_cnpj")
+        )
         pedido.transacao_id = cobranca["payment_id"]
         db.session.commit()
     except AsaasError as exc:
         db.session.rollback()
-        # O pedido já foi persistido pelo serviço de domínio. Compensar estoque
-        # e cancelar o pedido se o gateway não conseguiu criar a cobrança.
         try:
             PedidoService.cancelar_pedido(pedido.id, usuario.id)
         except Exception:
@@ -85,14 +83,24 @@ def iniciar_checkout():
         return api_response(False, str(exc), status_code=502)
     except Exception:
         db.session.rollback()
-        current_app.logger.exception("Falha ao vincular cobrança Asaas ao pedido %s.", pedido.id)
-        return api_response(False, "Não foi possível concluir a solicitação de pagamento.", status_code=500)
+        current_app.logger.exception(
+            "Falha ao vincular cobrança Asaas ao pedido %s.", pedido.id
+        )
+        return api_response(
+            False, "Não foi possível concluir a solicitação de pagamento.",
+            status_code=500,
+        )
 
-    return api_response(True, "Pedido criado. Conclua o pagamento na página segura do Asaas.", {
-        "pedido": pedido.to_dict(include_items=False),
-        "checkout_url": cobranca["invoice_url"],
-        "payment_id": cobranca["payment_id"],
-    }, status_code=201)
+    return api_response(
+        True,
+        "Pedido criado. Conclua o pagamento na página segura do Asaas.",
+        {
+            "pedido": pedido.to_dict(include_items=False),
+            "checkout_url": cobranca["invoice_url"],
+            "payment_id": cobranca["payment_id"],
+        },
+        status_code=201,
+    )
 
 
 @pedidos_bp.route("/<int:pedido_id>", methods=["GET"])
@@ -117,8 +125,7 @@ def obter_pedido_por_transacao(transacao_id):
 @jwt_required()
 def cancelar_pedido(pedido_id):
     sucesso, mensagem = PedidoService.cancelar_pedido(
-        pedido_id,
-        usuario_id=get_jwt_identity(),
+        pedido_id, usuario_id=get_jwt_identity()
     )
     if sucesso:
         return api_response(True, mensagem)
