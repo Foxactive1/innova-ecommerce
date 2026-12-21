@@ -150,10 +150,10 @@ def _create_user(app, email, is_admin=False):
         return user.id
 
 
-def _csrf_token(client):
+def _csrf_token(client, path="/admin/login"):
     import re
 
-    response = client.get("/admin/login")
+    response = client.get(path)
     assert response.status_code == 200
     match = re.search(
         r'name="csrf_token" value="([^"]+)"',
@@ -225,7 +225,7 @@ def test_admin_logout_clears_session(app, client):
     with client.session_transaction() as browser_session:
         browser_session["admin_user_id"] = user_id
 
-    token = _csrf_token(client)
+    token = _csrf_token(client, path="/admin/dashboard")
     response = client.post("/admin/logout", data={"csrf_token": token})
 
     assert response.status_code == 302
