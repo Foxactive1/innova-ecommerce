@@ -37,8 +37,17 @@ class Cupom(BaseModel):
             return False, "Cupom ainda não disponível"
         if agora > self.data_fim:
             return False, "Cupom expirado"
-        if self.limite_uso and self.usado >= self.limite_uso:
+        if self.limite_uso is not None and self.usado >= self.limite_uso:
             return False, "Limite de uso atingido"
+        if usuario_id is not None and self.limite_por_usuario:
+            from app.models.log_uso_cupom import LogUsoCupom
+
+            usos_usuario = LogUsoCupom.query.filter_by(
+                cupom_id=self.id,
+                usuario_id=usuario_id,
+            ).count()
+            if usos_usuario >= self.limite_por_usuario:
+                return False, "Você já utilizou este cupom o número máximo de vezes."
         if valor_pedido < self.valor_minimo:
             return False, f"Valor mínimo de R$ {self.valor_minimo:.2f} não atingido"
         return True, "Cupom válido"
