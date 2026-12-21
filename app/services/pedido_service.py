@@ -37,7 +37,6 @@ class PedidoService:
             disponivel, mensagem = produto.verificar_disponibilidade(item.quantidade)
             if not disponivel:
                 return None, f"{produto.nome}: {mensagem}"
-            # O preço válido é sempre o vigente no servidor, nunca o enviado pelo navegador.
             item.preco_unitario = produto.preco_final
             produtos[item.produto_id] = produto
 
@@ -190,7 +189,7 @@ class PedidoService:
 
         if pedido.status == "cancelado":
             return False, "Pedido já está cancelado"
-        if pedido.status_pagamento == "pago" or pedido.status != "pendente":
+        if pedido.status_pagamento in {"confirmado", "pago"} or pedido.status != "pendente":
             return False, "Este pedido não pode ser cancelado pelo cliente. Procure o suporte."
 
         try:
