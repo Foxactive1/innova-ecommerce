@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}Pagamento não concluído - InNovaEcom{% endblock %}
+
+{% block extra_css %}
+
+<style>
+.error-icon {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: #dc3545;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1.5rem;
+}
+
+.error-icon i {
+  font-size: 3.5rem;
+  color: #fff;
+}
+
+.order-box {
+  border-radius: 1rem;
+}
+</style>{% endblock %}
+
+{% block content %}
+
+<div class="container my-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <div class="card order-box shadow-sm border-0">
+        <div class="card-body p-5 text-center"><!-- Ícone -->
+      <div class="error-icon">
+        <i class="fa-solid fa-xmark"></i>
+      </div>
+
+      <h1 class="fw-bold text-danger mb-3">Pagamento não concluído</h1>
+      <p class="lead mb-4">
+        Ocorreu um problema ao processar seu pagamento.<br>
+        Nenhuma cobrança foi confirmada.
+      </p>
+
+      <div class="alert alert-warning" id="errorMessage">
+        <i class="fa-solid fa-triangle-exclamation me-2"></i>
+        Você pode tentar novamente ou escolher outro método de pagamento.
+      </div>
+
+      <div class="text-start mt-4" id="orderInfo" style="display:none">
+        <h5 class="fw-bold mb-3">Pedido relacionado</h5>
+        <p class="mb-1">Pedido <strong>#<span id="orderNumber">---</span></strong></p>
+        <p class="text-muted small mb-0">Status: pagamento pendente</p>
+      </div>
+
+      <hr class="my-4">
+
+      <div class="d-flex flex-column flex-md-row justify-content-center gap-3">
+        <a href="/checkout" class="btn btn-danger btn-lg">
+          <i class="fa-solid fa-rotate-right me-2"></i>Tentar novamente
+        </a>
+        <a href="/carrinho" class="btn btn-outline-secondary btn-lg">
+          <i class="fa-solid fa-cart-shopping me-2"></i>Voltar ao Carrinho
+        </a>
+        <a href="/contato" class="btn btn-outline-primary btn-lg">
+          <i class="fa-solid fa-headset me-2"></i>Suporte
+        </a>
+      </div>
+
+      <p class="text-muted small mt-4">
+        Se o problema persistir, entre em contato com nosso suporte.<br>
+        Estamos prontos para ajudar.
+      </p>
+
+    </div>
+  </div>
+</div>
+
+  </div>
+</div>
+{% endblock %}{% block extra_js %}
+
+<script>
+async function loadCheckoutError() {
+  const params = new URLSearchParams(window.location.search);
+  const paymentIntent = params.get('payment_intent');
+  const errorCode = params.get('error');
+
+  if (errorCode) {
+    const map = {
+      card_declined: 'O cartão foi recusado pela operadora.',
+      insufficient_funds: 'Saldo insuficiente para concluir a compra.',
+      expired_card: 'O cartão informado está vencido.',
+      processing_error: 'Erro temporário no processamento. Tente novamente.',
+    };
+
+    document.getElementById('errorMessage').innerHTML = `
+      <i class="fa-solid fa-triangle-exclamation me-2"></i>
+      ${map[errorCode] || 'Não foi possível processar o pagamento.'}
+    `;
+  }
+
+  if (!paymentIntent) return;
+
+  try {
+    const response = await fetch(`/api/pedidos/por-transacao/${paymentIntent}`);
+    const data = await response.json();
+
+    if (!data.sucesso) return;
+
+    document.getElementById('orderNumber').textContent = data.dados.pedido.id;
+    document.getElementById('orderInfo').style.display = 'block';
+
+  } catch (err) {
+    console.error('Erro ao carregar pedido:', err);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadCheckoutError);
+</script>{% endblock %}

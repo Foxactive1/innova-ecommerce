@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Meus Pedidos - InNovaEcom{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <h1 class="h3 mb-4"><i class="fa-solid fa-receipt me-2"></i>Meus Pedidos</h1>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Pedido</th><th>Data</th><th>Total</th><th>Status</th><th>Ação</th></tr>
+                    </thead>
+                    <tbody id="pedidosList">
+                        <tr><td colspan="5" class="text-center py-4">Carregando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const token = localStorage.getItem('authToken') || sessionStorage.getItem('authToken');
+    if (!token) return window.location.href = '/login';
+    try {
+        const res = await fetch('/api/pedidos', { headers: { 'Authorization': `Bearer ${token}` } });
+        const data = await res.json();
+        const tbody = document.getElementById('pedidosList');
+        if (data.sucesso && data.dados.pedidos.length) {
+            tbody.innerHTML = data.dados.pedidos.map(p => `
+                <tr><td>#${p.numero || p.id}</td><td>${p.data}</td><td>R$ ${p.total.toFixed(2).replace('.',',')}</td>
+                <td><span class="badge bg-info">${p.status}</span></td><td><a href="/pedido/${p.id}" class="btn btn-sm btn-outline-primary">Detalhes</a></td></tr>
+            `).join('');
+        } else {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4">Nenhum pedido encontrado.</td></tr>';
+        }
+    } catch (e) { console.error(e); }
+});
+</script>
+{% endblock %}

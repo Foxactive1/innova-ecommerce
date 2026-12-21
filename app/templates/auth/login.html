@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}Login - InNovaEcom{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="card shadow-lg border-0">
+                <div class="card-header bg-primary text-white text-center py-3">
+                    <h4 class="mb-0"><i class="fa-solid fa-right-to-bracket me-2"></i>Entrar</h4>
+                    <p class="mb-0 mt-2 small opacity-75">Acesse sua conta InNovaEcom</p>
+                </div>
+                <div class="card-body p-4">
+                    <!-- Removido method e action para evitar envio HTML tradicional -->
+                    <form id="loginForm">
+                        <div class="mb-3">
+                            <label for="email" class="form-label fw-semibold">Email</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fa-solid fa-envelope"></i></span>
+                                <input type="email" class="form-control" id="email" name="email" required 
+                                       placeholder="seu@email.com" autocomplete="email">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="senha" class="form-label fw-semibold">Senha</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
+                                <input type="password" class="form-control" id="senha" name="senha" required
+                                       placeholder="Digite sua senha" autocomplete="current-password">
+                            </div>
+                        </div>
+                        <div class="mb-3 form-check d-flex justify-content-between align-items-center">
+                            <div>
+                                <input type="checkbox" class="form-check-input" id="lembrar">
+                                <label class="form-check-label" for="lembrar">Lembrar-me</label>
+                            </div>
+                            <a href="/recuperar-senha" class="small text-decoration-none">Esqueci a senha</a>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                            <i class="fa-solid fa-sign-in-alt me-2"></i>Entrar
+                        </button>
+                    </form>
+                    <div class="mt-4 pt-3 text-center border-top">
+                        <p class="mb-2">Não tem conta?</p>
+                        <a href="/cadastro" class="btn btn-outline-primary btn-sm">
+                            <i class="fa-solid fa-user-plus me-1"></i>Criar nova conta
+                        </a>
+                    </div>
+                </div>
+                <div class="card-footer text-center bg-light">
+                    <a href="/" class="text-decoration-none small">
+                        <i class="fa-solid fa-arrow-left me-1"></i>Voltar para home
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Verificar se já está logado (usando Auth)
+    if (Auth.isAuthenticated()) {
+        window.location.href = '/';
+        return;
+    }
+    
+    const loginForm = document.getElementById('loginForm');
+    const submitBtn = loginForm.querySelector('button[type="submit"]');
+    
+    loginForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const email = document.getElementById('email').value.trim();
+        const senha = document.getElementById('senha').value;
+        const lembrar = document.getElementById('lembrar').checked;
+        
+        if (!email || !senha) {
+            if (window.app) app.showToast('Preencha todos os campos!', 'error');
+            else alert('Preencha todos os campos!');
+            return;
+        }
+        
+        // Validação de email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            if (window.app) app.showToast('Email inválido!', 'error');
+            else alert('Email inválido!');
+            return;
+        }
+        
+        // Desabilitar botão
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Autenticando...';
+        submitBtn.disabled = true;
+        
+        try {
+            // Usar o método login do app global (já usa Auth corretamente)
+            if (window.app) {
+                const success = await window.app.login(email, senha);
+                if (!success) {
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }
+            } else {
+                // Fallback manual
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, senha })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    const storage = lembrar ? localStorage : sessionStorage;
+                    storage.setItem('access_token', data.data.access_token);
+                    storage.setItem('user_data', JSON.stringify(data.data.usuario));
+                    alert('Login realizado!');
+                    window.location.href = '/';
+                } else {
+                    alert(data.message || 'Erro no login');
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }
+            }
+        } catch (error) {
+            console.error('Erro:', error);
+            if (window.app) app.showToast('Erro de conexão', 'error');
+            else alert('Erro de conexão');
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+        }
+    });
+});
+</script>
+{% endblock %}

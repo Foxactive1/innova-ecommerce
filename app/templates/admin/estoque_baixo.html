@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Estoque Baixo - Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <h1 class="h3 mb-4"><i class="fa-solid fa-exclamation-triangle me-2 text-warning"></i>Produtos com Estoque Baixo</h1>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Produto</th>
+                            <th>SKU</th>
+                            <th>Estoque Atual</th>
+                            <th>Estoque Mínimo</th>
+                            <th>Categoria</th>
+                            <th>Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in produtos %}
+                        <tr>
+                            <td>{{ p.nome }}</td>
+                            <td>{{ p.sku }}</td>
+                            <td><span class="text-danger fw-bold">{{ p.estoque }}</span></td>
+                            <td>{{ p.estoque_minimo }}</td>
+                            <td>{{ p.categoria.nome if p.categoria else '-' }}</td>
+                            <td>
+                                <a href="/admin/produtos/editar/{{ p.id }}" class="btn btn-sm btn-outline-primary">Ajustar Estoque</a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-center py-4 text-success">Nenhum produto com estoque baixo! 🎉</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

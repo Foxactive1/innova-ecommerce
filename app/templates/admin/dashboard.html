@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <h1 class="h3 mb-4">
+        <i class="fa-solid fa-gauge-high me-2"></i>Dashboard Administrativo
+    </h1>
+
+    <!-- Cards de Estatísticas -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0 bg-primary bg-opacity-10 p-3 rounded">
+                            <i class="fa-solid fa-users fa-2x text-primary"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="text-muted mb-1">Usuários</h6>
+                            <h3 class="mb-0">{{ stats.total_usuarios if stats else 0 }}</h3>
+                            <small class="text-success">{{ stats.usuarios_ativos if stats else 0 }} ativos</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0 bg-success bg-opacity-10 p-3 rounded">
+                            <i class="fa-solid fa-box fa-2x text-success"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="text-muted mb-1">Produtos</h6>
+                            <h3 class="mb-0">{{ stats.total_produtos if stats else 0 }}</h3>
+                            <small class="text-warning">{{ stats.alertas_estoque if stats else 0 }} estoque baixo</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0 bg-info bg-opacity-10 p-3 rounded">
+                            <i class="fa-solid fa-cart-shopping fa-2x text-info"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="text-muted mb-1">Pedidos</h6>
+                            <h3 class="mb-0">{{ stats.total_pedidos if stats else 0 }}</h3>
+                            <small>{{ stats.pedidos_recentes if stats else 0 }} últimos 7 dias</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0 bg-warning bg-opacity-10 p-3 rounded">
+                            <i class="fa-solid fa-dollar-sign fa-2x text-warning"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="text-muted mb-1">Receita Total</h6>
+                            <h3 class="mb-0">R$ {{ "%.2f"|format(stats.receita_total if stats else 0) }}</h3>
+                            <small>pedidos confirmados</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Linha 2: Últimos pedidos e Produtos estoque baixo -->
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-bold">
+                    <i class="fa-solid fa-clock me-2"></i>Últimos Pedidos
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Pedido</th>
+                                    <th>Cliente</th>
+                                    <th>Total</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="4" class="text-center text-muted py-3">Carregar via API</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-bold">
+                    <i class="fa-solid fa-exclamation-triangle me-2 text-warning"></i>Estoque Baixo
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        <div class="list-group-item text-center text-muted">Carregar via API</div>
+                    </div>
+                </div>
+                <div class="card-footer bg-white">
+                    <a href="/admin/produtos/estoque-baixo" class="btn btn-sm btn-outline-warning">Ver todos</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

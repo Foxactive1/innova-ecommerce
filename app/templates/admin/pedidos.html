@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Pedidos - Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <h1 class="h3 mb-4"><i class="fa-solid fa-receipt me-2"></i>Gerenciar Pedidos</h1>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white">
+            <form class="row g-2">
+                <div class="col-md-3">
+                    <select class="form-select" name="status">
+                        <option value="">Todos os status</option>
+                        <option value="pendente" {% if request.args.get('status') == 'pendente' %}selected{% endif %}>Pendente</option>
+                        <option value="confirmado" {% if request.args.get('status') == 'confirmado' %}selected{% endif %}>Confirmado</option>
+                        <option value="enviado" {% if request.args.get('status') == 'enviado' %}selected{% endif %}>Enviado</option>
+                        <option value="entregue" {% if request.args.get('status') == 'entregue' %}selected{% endif %}>Entregue</option>
+                        <option value="cancelado" {% if request.args.get('status') == 'cancelado' %}selected{% endif %}>Cancelado</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+                </div>
+            </form>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Pedido</th>
+                            <th>Cliente</th>
+                            <th>Data</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th>Pagamento</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in pedidos %}
+                        <tr>
+                            <td>#{{ p.numero_pedido if p.numero_pedido else p.id }}</td>
+                            <td>{{ p.usuario.nome if p.usuario else 'Cliente' }}</td>
+                            <td>{{ p.data_criacao.strftime('%d/%m/%Y %H:%M') if p.data_criacao }}</td>
+                            <td>R$ {{ "%.2f"|format(p.valor_total) }}</td>
+                            <td>
+                                {% set status_class = {
+                                    'pendente': 'warning',
+                                    'confirmado': 'info',
+                                    'enviado': 'primary',
+                                    'entregue': 'success',
+                                    'cancelado': 'danger'
+                                } %}
+                                <span class="badge bg-{{ status_class.get(p.status, 'secondary') }}">{{ p.status|capitalize }}</span>
+                            </td>
+                            <td>{{ p.status_pagamento|capitalize if p.status_pagamento else 'Pendente' }}</td>
+                            <td>
+                                <a href="/admin/pedidos/{{ p.id }}" class="btn btn-sm btn-outline-primary"><i class="fa-regular fa-eye"></i></a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="text-center py-4 text-muted">Nenhum pedido encontrado.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if pagination %}
+        <div class="card-footer bg-white">{{ pagination.links }}</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

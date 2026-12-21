@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Pagamento Confirmado - InNovaEcom{% endblock %}
+
+{% block extra_css %}
+
+<style>
+.success-icon {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: #198754;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1.5rem;
+}
+
+.success-icon i {
+  font-size: 3.5rem;
+  color: #fff;
+}
+
+.order-box {
+  border-radius: 1rem;
+}
+</style>{% endblock %}
+
+{% block content %}
+
+<div class="container my-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <div class="card order-box shadow-sm border-0">
+        <div class="card-body p-5 text-center"><!-- Ícone -->
+      <div class="success-icon">
+        <i class="fa-solid fa-check"></i>
+      </div>
+
+      <h1 class="fw-bold text-success mb-3">Pagamento aprovado!</h1>
+      <p class="lead mb-4">
+        Obrigado pela sua compra 🎉<br>
+        Seu pedido foi confirmado com sucesso.
+      </p>
+
+      <div class="alert alert-success">
+        <i class="fa-solid fa-receipt me-2"></i>
+        Pedido <strong>#<span id="orderNumber">---</span></strong> confirmado
+      </div>
+
+      <!-- Resumo -->
+      <div class="text-start mt-4" id="orderSummary">
+        <h5 class="fw-bold mb-3">Resumo do pedido</h5>
+        <!-- preenchido via JS -->
+      </div>
+
+      <hr class="my-4">
+
+      <div class="d-flex flex-column flex-md-row justify-content-center gap-3">
+        <a href="/minha-conta" class="btn btn-outline-primary btn-lg">
+          <i class="fa-solid fa-user me-2"></i>Meus Pedidos
+        </a>
+        <a href="/produtos" class="btn btn-success btn-lg">
+          <i class="fa-solid fa-store me-2"></i>Continuar Comprando
+        </a>
+      </div>
+
+      <p class="text-muted small mt-4">
+        Um comprovante será enviado para seu email.<br>
+        Qualquer dúvida, nosso suporte está à disposição.
+      </p>
+
+    </div>
+  </div>
+</div>
+
+  </div>
+</div>
+{% endblock %}{% block extra_js %}
+
+<script>
+async function loadOrderSuccess() {
+  const params = new URLSearchParams(window.location.search);
+  const paymentIntent = params.get('payment_intent');
+
+  if (!paymentIntent) return;
+
+  try {
+    const response = await fetch(`/api/pedidos/por-transacao/${paymentIntent}`);
+    const data = await response.json();
+
+    if (!data.sucesso) return;
+
+    document.getElementById('orderNumber').textContent = data.dados.pedido.id;
+
+    const container = document.getElementById('orderSummary');
+
+    let html = '<ul class="list-group mb-3">';
+    data.dados.itens.forEach(item => {
+      html += `<li class="list-group-item d-flex justify-content-between">
+        <span>${item.nome} x${item.quantidade}</span>
+        <strong>R$ ${(item.preco * item.quantidade).toFixed(2).replace('.', ',')}</strong>
+      </li>`;
+    });
+
+    html += `</ul>
+      <div class="d-flex justify-content-between fs-5">
+        <span>Total pago</span>
+        <strong>R$ ${data.dados.pedido.valor_total.toFixed(2).replace('.', ',')}</strong>
+      </div>`;
+
+    container.innerHTML += html;
+
+    // Limpa carrinho local
+    CartManager.clear();
+
+  } catch (err) {
+    console.error('Erro ao carregar pedido:', err);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadOrderSuccess);
+</script>{% endblock %}

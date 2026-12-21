@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Meus Endereços - InNovaEcom{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3"><i class="fa-solid fa-location-dot me-2"></i>Meus Endereços</h1>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#enderecoModal"><i class="fa-solid fa-plus me-1"></i>Novo Endereço</button>
+    </div>
+
+    <div class="row g-3" id="enderecosList">
+        <div class="col-12 text-center py-5 text-muted">Carregando...</div>
+    </div>
+</div>
+
+<!-- Modal (esqueleto) -->
+<div class="modal fade" id="enderecoModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Novo Endereço</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><form><div class="mb-3"><label>CEP</label><input type="text" class="form-control" required></div><div class="row"><div class="col-md-9 mb-3"><label>Logradouro</label><input type="text" class="form-control"></div><div class="col-md-3 mb-3"><label>Número</label><input type="text" class="form-control"></div></div><div class="mb-3"><label>Bairro</label><input type="text" class="form-control"></div><div class="row"><div class="col-md-8 mb-3"><label>Cidade</label><input type="text" class="form-control"></div><div class="col-md-4 mb-3"><label>Estado</label><input type="text" class="form-control"></div></div></form></div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button type="button" class="btn btn-primary">Salvar</button></div></div></div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    // Simular endereços (API não implementada no backend atual)
+    document.getElementById('enderecosList').innerHTML = `
+        <div class="col-md-6"><div class="card border-0 shadow-sm"><div class="card-body"><h6>Casa</h6><p class="mb-1">Rua Exemplo, 123</p><p class="mb-1">Bairro Centro - São Paulo/SP</p><p>CEP: 01234-567</p><span class="badge bg-success">Principal</span></div></div></div>
+        <div class="col-md-6"><div class="card border-0 shadow-sm"><div class="card-body text-center py-4"><i class="fa-regular fa-plus fa-2x text-muted mb-2"></i><p>Adicionar novo endereço</p></div></div></div>
+    `;
+});
+</script>
+{% endblock %}

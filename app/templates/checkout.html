@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Checkout Seguro - InNovaEcom{% endblock %}
+
+{% block extra_css %}
+<style>
+.checkout-card { border-radius: 1rem; }
+.stripe-element { padding: 12px; border: 1px solid #ced4da; border-radius: .5rem; }
+.stripe-element.StripeElement--focus { border-color: #0d6efd; }
+.stripe-element.StripeElement--invalid { border-color: #dc3545; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+  <div class="row g-4">
+    <!-- Resumo do Pedido -->
+    <div class="col-lg-4 order-lg-2">
+      <div class="card checkout-card shadow-sm">
+        <div class="card-header bg-light fw-bold">
+          <i class="fa-solid fa-receipt me-2"></i>Resumo do Pedido
+        </div>
+        <div class="card-body" id="orderSummary">
+          <!-- preenchido via JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Pagamento -->
+    <div class="col-lg-8 order-lg-1">
+      <div class="card checkout-card shadow-sm">
+        <div class="card-header bg-primary text-white fw-bold">
+          <i class="fa-solid fa-lock me-2"></i>Pagamento Seguro
+        </div>
+        <div class="card-body">
+          <form id="payment-form">
+            <div class="mb-3">
+              <label class="form-label">Email</label>
+              <input type="email" class="form-control" id="customerEmail" required>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">Dados do Pagamento</label>
+              <div id="payment-element" class="stripe-element"></div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center">
+              <a href="/carrinho" class="btn btn-outline-secondary">
+                <i class="fa-solid fa-arrow-left me-1"></i>Voltar ao Carrinho
+              </a>
+              <button id="submit" class="btn btn-success btn-lg">
+                <span id="button-text">Pagar Agora</span>
+                <span id="spinner" class="spinner-border spinner-border-sm d-none"></span>
+              </button>
+            </div>
+
+            <div id="payment-message" class="alert alert-danger mt-3 d-none"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let stripe, elements;
+
+async function initializeCheckout() {
+  const config = await fetch('/api/config').then(r => r.json());
+  stripe = Stripe(config.stripe_public_key);
+
+  // Criar pagamento no backend
+  const response = await fetch('/api/pagamentos/checkout', { method: 'POST' });
+  const { clientSecret } = await response.json();
+
+  elements = stripe.elements({ clientSecret });
+  const paymentElement = elements.create('payment');
+  paymentElement.mount('#payment-element');
+
+  renderOrderSummary();
+}
+
+function renderOrderSummary() {
+  const cart = CartManager.getCart();
+  const container = document.getElementById('orderSummary');
+
+  if (!cart.items.length) {
+    container.innerHTML = '<p class="text-muted">Carrinho vazio</p>';
+    return;
+  }
+
+  let html = '<ul class="list-group list-group-flush">';
+  cart.items.forEach(item => {
+    html += `<li class="list-group-item d-flex justify-content-between">
+      <span>${item.nome} x${item.quantidade}</span>
+      <strong>R$ ${(item.preco * item.quantidade).toFixed(2).replace('.', ',')}</strong>
+    </li>`;
+  });
+  html += `</ul>
+    <hr>
+    <div class="d-flex justify-content-between fs-5">
+      <span>Total</span>
+      <strong>R$ ${cart.total.toFixed(2).replace('.', ',')}</strong>
+    </div>`;
+
+  container.innerHTML = html;
+}
+
+// Submit pagamento
+document.getElementById('payment-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  document.getElementById('submit').disabled = true;
+  document.getElementById('spinner').classList.remove('d-none');
+
+  const { error } = await stripe.confirmPayment({
+    elements,
+    confirmParams: {
+      return_url: window.location.origin + '/pedido/sucesso'
+    }
+  });
+
+  if (error) {
+    const msg = document.getElementById('payment-message');
+    msg.textContent = error.message;
+    msg.classList.remove('d-none');
+    document.getElementById('submit').disabled = false;
+    document.getElementById('spinner').classList.add('d-none');
+  }
+});
+
+// Init
+document.addEventListener('DOMContentLoaded', initializeCheckout);
+</script>
+{% endblock %}

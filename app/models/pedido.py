@@ -1,0 +1,77 @@
+# app/models/pedido.py
+import uuid
+from decimal import Decimal
+from datetime import datetime, timezone
+from app.extensions import db
+from app.models.base import BaseModel
+
+class Pedido(BaseModel):
+    __tablename__ = 'pedidos'
+
+    numero_pedido = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuarios.id'), nullable=False)
+    status = db.Column(db.String(50), default='pendente', index=True)
+    status_pagamento = db.Column(db.String(50), default='pendente', index=True)
+    subtotal = db.Column(db.Numeric(10, 2), nullable=False)
+    desconto = db.Column(db.Numeric(10, 2), default=0)
+    frete = db.Column(db.Numeric(10, 2), default=0)
+    total = db.Column(db.Numeric(10, 2), nullable=False)
+    endereco_entrega = db.Column(db.JSON, nullable=False)
+    metodo_entrega = db.Column(db.String(50))
+    prazo_entrega = db.Column(db.Integer)
+    codigo_rastreamento = db.Column(db.String(100))
+    data_envio = db.Column(db.DateTime)
+    data_entrega = db.Column(db.DateTime)
+    metodo_pagamento = db.Column(db.String(50))
+    data_pagamento = db.Column(db.DateTime)
+    transacao_id = db.Column(db.String(100))
+    cupom_id = db.Column(db.Integer, db.ForeignKey('cupons.id'))
+    cupom_codigo = db.Column(db.String(50))
+    observacoes = db.Column(db.Text)
+
+    usuario = db.relationship('Usuario', back_populates='pedidos')
+    itens = db.relationship('PedidoItem', back_populates='pedido', cascade='all, delete-orphan', lazy='dynamic')
+    cupom = db.relationship('Cupom', back_populates='pedidos')
+    logs = db.relationship('LogPedido', back_populates='pedido', cascade='all, delete-orphan', lazy='dynamic')
+
+    __table_args__ = (
+        db.Index('idx_pedido_usuario_status', 'usuario_id', 'status'),
+    )
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        if not self.numero_pedido:
+            self.numero_pedido = f"PED{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}{uuid.uuid4().hex[:6].upper()}"
+
+    @property
+    def quantidade_itens(self):
+        return sum(item.quantidade for item in self.itens)
+
+    def calcular_totais(self):
+        self.subtotal = sum(item.subtotal for item in self.itens)
+        self.total = self.subtotal + self.frete - self.desconto
+        if self.total < 0:
+            self.total = Decimal('0.00')
+        return self.total
+
+    def to_dict(self, include_items=True):
+        data = super().to_dict()
+        data.update({
+            'numero_pedido': self.numero_pedido,
+            'status': self.status,
+            'status_pagamento': self.status_pagamento,
+            'subtotal': float(self.subtotal),
+            'desconto': float(self.desconto),
+            'frete': float(self.frete),
+            'total': float(self.total),
+            'quantidade_itens': self.quantidade_itens,
+            'data_envio': self.data_envio.isoformat() if self.data_envio else None,
+            'data_entrega': self.data_entrega.isoformat() if self.data_entrega else None,
+            'codigo_rastreamento': self.codigo_rastreamento,
+            'metodo_pagamento': self.metodo_pagamento,
+            'cupom_codigo': self.cupom_codigo,
+            'usuario': self.usuario.to_dict() if self.usuario else None
+        })
+        if include_items:
+            data['itens'] = [item.to_dict() for item in self.itens]
+        return data

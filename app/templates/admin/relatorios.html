@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Relatórios - Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <h1 class="h3 mb-4"><i class="fa-solid fa-chart-pie me-2"></i>Relatórios</h1>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-bold">Vendas do Mês</div>
+                <div class="card-body">
+                    <p>Quantidade: <strong>{{ relatorios.vendas_mes.quantidade if relatorios else 0 }}</strong> pedidos</p>
+                    <p>Valor: <strong>R$ {{ "%.2f"|format(relatorios.vendas_mes.valor if relatorios else 0) }}</strong></p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-bold">Produtos Mais Vendidos</div>
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush">
+                        {% for p in relatorios.produtos_populares if relatorios else [] %}
+                        <li class="list-group-item d-flex justify-content-between">{{ p.nome }} <span class="badge bg-primary">{{ p.quantidade }}</span></li>
+                        {% else %}
+                        <li class="list-group-item text-muted">Nenhum dado</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

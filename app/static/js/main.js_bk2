@@ -1,0 +1,628 @@
+// static/js/main.js
+class EcommerceApp {
+  constructor() {
+    this.API_BASE = "http://127.0.0.1:5000/api";
+    this.token = localStorage.getItem("token") || null;
+
+    this.elements = {
+      categorias: document.querySelectorAll('.category-tab'),
+      searchInput: document.querySelector('.search-input'),
+      searchBtn: document.querySelector('.search-btn'),
+      produtosContainer: document.getElementById('produtos-container'),
+      floatingCart: document.getElementById('floating-cart'),
+      cartCount: document.getElementById('cart-count'),
+      cartItemsContainer: document.getElementById('cart-items-container'),
+      cartTotalValue: document.getElementById('cart-total-value'),
+      btnCheckout: document.getElementById('btn-checkout'),
+      authButton: document.getElementById('authButton'),
+      loginForm: document.getElementById('loginForm'),
+      registerForm: document.getElementById('registerForm'),
+      productModal: document.getElementById('productModal'),
+      productDetailsContent: document.getElementById('productModal').querySelector('.modal-body'),
+      reviewForm: null,
+      reviewStars: null
+    };
+
+    this.modals = {
+      cart: new bootstrap.Modal('#cartModal'),
+      auth: new bootstrap.Modal('#authModal'),
+      product: new bootstrap.Modal('#productModal'),
+      confirmation: new bootstrap.Modal('#confirmationModal')
+    };
+
+    this.state = {
+      carrinho: [],
+      usuario: null,
+      produtoAtualId: null
+    };
+
+    this.debounce = this.debounce.bind(this);
+    this.carregarProdutosDebounced = this.debounce(this.carregarProdutos, 300);
+    this.init();
+  }
+
+  // =========================
+  // FUNÇÕES AUXILIARES
+  // =========================
+  debounce(func, delay) {
+    let timeout;
+    return (...args) => {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => func.apply(this, args), delay);
+    };
+  }
+
+  formatarPreco(valor) {
+    return `R$ ${valor.toFixed(2).replace('.', ',')}`;
+  }
+
+  setAuthHeader() {
+    return this.token ? { "Authorization": `Bearer ${this.token}` } : {};
+  }
+
+  // =========================
+  // INICIALIZAÇÃO
+  // =========================
+  init() {
+    this.bindEvents();
+    this.checkUserStatus();
+    this.carregarProdutos();
+    this.carregarCarrinho();
+    this.criarToastContainer();
+  }
+
+  bindEvents() {
+    this.elements.categorias.forEach(tab => tab.addEventListener('click', (e) => this.handleCategoria(e)));
+    this.elements.searchInput.addEventListener('input', () => this.carregarProdutosDebounced(this.elements.searchInput.value.trim()));
+    this.elements.searchBtn.addEventListener('click', () => this.carregarProdutos(this.elements.searchInput.value.trim()));
+
+    this.elements.floatingCart.addEventListener('click', () => this.abrirCarrinho());
+    this.elements.btnCheckout.addEventListener('click', () => this.checkout());
+
+    this.elements.loginForm.addEventListener('submit', (e) => this.handleLogin(e));
+    this.elements.registerForm.addEventListener('submit', (e) => this.handleRegister(e));
+
+    this.elements.productModal.addEventListener('show.bs.modal', (event) => {
+      const button = event.relatedTarget;
+      const produtoId = button.getAttribute('data-id');
+      this.state.produtoAtualId = produtoId;
+      this.carregarDetalhesProduto(produtoId);
+    });
+  }
+
+  // =========================
+  // PRODUTOS
+  // =========================
+  async carregarProdutos(busca = '') {
+    const categoriaAtiva = document.querySelector('.category-tab.active')?.dataset.categoria || '';
+    const query = new URLSearchParams({ categoria: categoriaAtiva, busca });
+
+    try {
+      const response = await fetch(`${this.API_BASE}/produtos?${query.toString()}`);
+      const data = await response.json();
+      
+      if (data.success) {
+        this.renderizarProdutos(data.data);
+      } else {
+        this.mostrarFeedback(data.message, 'danger');
+      }
+    } catch (error) {
+      console.error('Erro ao carregar produtos:', error);
+      this.mostrarFeedback('Erro de conexão com o servidor', 'danger');
+    }
+  }
+
+  async carregarDetalhesProduto(id) {
+    this.elements.productDetailsContent.innerHTML = `<p>Carregando...</p>`;
+    
+    try {
+      const response = await fetch(`${this.API_BASE}/produtos/${id}`);
+      const data = await response.json();
+      
+      if (data.success) {
+        this.preencherModalProduto(data.data);
+      } else {
+        this.elements.productDetailsContent.innerHTML = `<p class="text-danger">${data.message}</p>`;
+      }
+    } catch (error) {
+      console.error('Erro ao carregar detalhes:', error);
+      this.elements.productDetailsContent.innerHTML = `<p class="text-danger">Erro ao carregar detalhes</p>`;
+    }
+  }
+
+  renderizarProdutos(produtos) {
+    this.elements.produtosContainer.innerHTML = produtos.map(p => {
+      const descricao = p.descricao ? p.descricao.substring(0, 100) + '...' : '';
+      const imagem = p.imagem_url || 'https://via.placeholder.com/300x300?text=Produto+Sem+Imagem';
+      
+      return `
+        <div class="col">
+          <div class="card h-100">
+            <img src="${imagem}" class="card-img-top" alt="${p.nome}">
+            <div class="card-body">
+              <h5>${p.nome}</h5>
+              <p>${descricao}</p>
+              <p><strong>${this.formatarPreco(p.preco)}</strong></p>
+              <button class="btn btn-primary" 
+                      data-bs-toggle="modal" 
+                      data-bs-target="#productModal" 
+                      data-id="${p.id}">
+                Detalhes
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  preencherModalProduto(produto) {
+    const avaliacoesHtml = (produto.avaliacoes || []).map(av => `
+      <div class="review-item mb-3">
+        <strong>${av.nome}</strong>
+        <div class="rating">${'★'.repeat(av.nota)}${'☆'.repeat(5 - av.nota)}</div>
+        <p>${av.comentario}</p>
+      </div>
+    `).join('') || '<p>Nenhuma avaliação disponível.</p>';
+
+    this.elements.productDetailsContent.innerHTML = `
+      <div class="row">
+        <div class="col-md-6">
+          <img src="${produto.imagem_url || 'https://via.placeholder.com/400x400'}" 
+               class="img-fluid mb-3" 
+               alt="${produto.nome}">
+        </div>
+        <div class="col-md-6">
+          <h3>${produto.nome}</h3>
+          <p class="text-muted">${produto.categoria || 'Sem categoria'}</p>
+          <p class="fs-4 text-primary">${this.formatarPreco(produto.preco)}</p>
+          <p>${produto.descricao || 'Descrição não disponível'}</p>
+          
+          <div class="d-flex gap-2 mb-4">
+            <button class="btn btn-primary flex-grow-1" 
+                    onclick="app.adicionarAoCarrinho(${produto.id})">
+              Adicionar ao Carrinho
+            </button>
+          </div>
+        </div>
+      </div>
+      
+      <div class="border-top pt-4 mt-4">
+        <h4>Avaliações</h4>
+        <div class="reviews-container mb-4">${avaliacoesHtml}</div>
+        
+        ${this.state.usuario ? `
+          <form id="reviewForm" class="mt-4">
+            <h5>Deixe sua avaliação</h5>
+            <div class="rating-stars mb-3">
+              ${Array.from({length: 5}, (_, i) => `
+                <i class="far fa-star" data-rating="${i + 1}"></i>
+              `).join('')}
+            </div>
+            <textarea class="form-control" placeholder="Comentário" required rows="3"></textarea>
+            <button class="btn btn-success mt-2">Enviar Avaliação</button>
+          </form>
+        ` : '<p class="text-warning">Faça login para avaliar este produto.</p>'}
+      </div>
+    `;
+
+    // Configurar estrelas de avaliação
+    this.elements.reviewForm = document.getElementById('reviewForm');
+    if (this.elements.reviewForm) {
+      const stars = this.elements.reviewForm.querySelectorAll('.fa-star');
+      stars.forEach(star => {
+        star.addEventListener('click', (e) => {
+          const rating = parseInt(e.target.dataset.rating);
+          stars.forEach((s, i) => {
+            s.classList.toggle('fas', i < rating);
+            s.classList.toggle('far', i >= rating);
+          });
+        });
+      });
+
+      this.elements.reviewForm.addEventListener('submit', (e) => this.handleReviewSubmit(e));
+    }
+  }
+
+  // =========================
+  // AVALIAÇÕES
+  // =========================
+  async handleReviewSubmit(e) {
+    e.preventDefault();
+    if (!this.state.usuario) {
+      this.mostrarFeedback('Faça login para avaliar produtos', 'warning');
+      this.modals.product.hide();
+      this.modals.auth.show();
+      return;
+    }
+
+    const activeStars = this.elements.reviewForm.querySelectorAll('.fa-star.fas');
+    if (activeStars.length === 0) {
+      this.mostrarFeedback('Selecione uma nota', 'warning');
+      return;
+    }
+
+    const nota = activeStars.length;
+    const comentario = this.elements.reviewForm.querySelector('textarea').value.trim();
+
+    try {
+      const response = await fetch(`${this.API_BASE}/produtos/${this.state.produtoAtualId}/avaliar`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          ...this.setAuthHeader()
+        },
+        body: JSON.stringify({ nota, comentario })
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        this.mostrarFeedback('Avaliação enviada com sucesso!', 'success');
+        this.modals.product.hide();
+        this.carregarDetalhesProduto(this.state.produtoAtualId);
+      } else {
+        this.mostrarFeedback(data.message, 'danger');
+      }
+    } catch (error) {
+      console.error('Erro ao enviar avaliação:', error);
+      this.mostrarFeedback('Erro ao enviar avaliação', 'danger');
+    }
+  }
+
+  // =========================
+  // CARRINHO
+  // =========================
+  async adicionarAoCarrinho(produtoId, quantidade = 1) {
+    if (!this.token) {
+      this.mostrarFeedback('Faça login para adicionar itens ao carrinho', 'warning');
+      this.modals.auth.show();
+      return;
+    }
+
+    try {
+      const response = await fetch(`${this.API_BASE}/carrinho`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          ...this.setAuthHeader()
+        },
+        body: JSON.stringify({ produto_id: produtoId, quantidade })
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        this.mostrarFeedback('Produto adicionado ao carrinho!', 'success');
+        await this.carregarCarrinho();
+      } else {
+        this.mostrarFeedback(data.message, 'warning');
+      }
+    } catch (error) {
+      console.error('Erro ao adicionar ao carrinho:', error);
+      this.mostrarFeedback('Erro ao adicionar produto ao carrinho', 'danger');
+    }
+  }
+
+  async carregarCarrinho() {
+    if (!this.token) return;
+
+    try {
+      const response = await fetch(`${this.API_BASE}/carrinho`, {
+        headers: this.setAuthHeader()
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        this.state.carrinho = data.data.itens;
+        this.atualizarContadorCarrinho(data.data.total_itens);
+        this.renderizarCarrinho();
+      }
+    } catch (error) {
+      console.error('Erro ao carregar carrinho:', error);
+      this.mostrarFeedback('Erro ao carregar carrinho', 'danger');
+    }
+  }
+
+  renderizarCarrinho() {
+    if (!this.token || !this.state.carrinho.length) {
+      this.elements.cartItemsContainer.innerHTML = '<p class="text-center py-4">Seu carrinho está vazio</p>';
+      this.elements.cartTotalValue.textContent = this.formatarPreco(0);
+      return;
+    }
+
+    this.elements.cartItemsContainer.innerHTML = this.state.carrinho.map(item => {
+      return `
+        <div class="cart-item border-bottom pb-3 mb-3">
+          <div class="row align-items-center">
+            <div class="col-3">
+              <img src="${item.produto.imagem_url || 'https://via.placeholder.com/80'}" 
+                   alt="${item.produto.nome}" 
+                   class="img-thumbnail">
+            </div>
+            <div class="col-6">
+              <h6 class="mb-1">${item.produto.nome}</h6>
+              <div class="d-flex align-items-center">
+                <button class="btn btn-sm btn-outline-secondary" 
+                        onclick="app.atualizarQuantidade(${item.id}, ${item.quantidade - 1})">
+                  -
+                </button>
+                <span class="mx-2">${item.quantidade}</span>
+                <button class="btn btn-sm btn-outline-secondary" 
+                        onclick="app.atualizarQuantidade(${item.id}, ${item.quantidade + 1})">
+                  +
+                </button>
+              </div>
+            </div>
+            <div class="col-3 text-end">
+              <p class="mb-0 fw-bold">${this.formatarPreco(item.preco_unitario * item.quantidade)}</p>
+              <button class="btn btn-sm btn-danger mt-1" 
+                      onclick="app.removerItemCarrinho(${item.id})">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const total = this.state.carrinho.reduce(
+      (sum, item) => sum + (item.preco_unitario * item.quantidade), 0
+    );
+    
+    this.elements.cartTotalValue.textContent = this.formatarPreco(total);
+  }
+
+  async atualizarQuantidade(itemId, novaQuantidade) {
+    if (novaQuantidade < 1) {
+      this.removerItemCarrinho(itemId);
+      return;
+    }
+
+    try {
+      const response = await fetch(`${this.API_BASE}/carrinho/${itemId}`, {
+        method: 'PUT',
+        headers: { 
+          'Content-Type': 'application/json',
+          ...this.setAuthHeader()
+        },
+        body: JSON.stringify({ quantidade: novaQuantidade })
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        this.mostrarFeedback('Carrinho atualizado', 'success');
+        await this.carregarCarrinho();
+      } else {
+        this.mostrarFeedback(data.message, 'warning');
+      }
+    } catch (error) {
+      console.error('Erro ao atualizar quantidade:', error);
+      this.mostrarFeedback('Erro ao atualizar item', 'danger');
+    }
+  }
+
+  async removerItemCarrinho(itemId) {
+    try {
+      const response = await fetch(`${this.API_BASE}/carrinho/${itemId}`, {
+        method: 'DELETE',
+        headers: this.setAuthHeader()
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        this.mostrarFeedback('Item removido do carrinho', 'success');
+        await this.carregarCarrinho();
+      } else {
+        this.mostrarFeedback(data.message, 'warning');
+      }
+    } catch (error) {
+      console.error('Erro ao remover item:', error);
+      this.mostrarFeedback('Erro ao remover item do carrinho', 'danger');
+    }
+  }
+
+  abrirCarrinho() {
+    this.carregarCarrinho();
+    this.modals.cart.show();
+  }
+
+  atualizarContadorCarrinho(qtd = 0) {
+    this.elements.cartCount.textContent = qtd;
+    this.elements.cartCount.style.display = qtd > 0 ? 'flex' : 'none';
+  }
+
+  // =========================
+  // AUTENTICAÇÃO
+  // =========================
+  async checkUserStatus() {
+    try {
+      const response = await fetch(`${this.API_BASE}/usuario/me`, {
+        headers: this.setAuthHeader()
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        this.state.usuario = data.data;
+        this.atualizarUIUsuario();
+      } else {
+        this.state.usuario = null;
+      }
+    } catch (error) {
+      console.error('Erro ao verificar usuário:', error);
+      this.state.usuario = null;
+    }
+  }
+
+  atualizarUIUsuario() {
+    const authButton = this.elements.authButton;
+    if (this.state.usuario) {
+      authButton.innerHTML = `
+        <i class="fas fa-user me-1"></i>
+        ${this.state.usuario.nome.split(' ')[0]}
+      `;
+      authButton.classList.replace('btn-outline-primary', 'btn-primary');
+    } else {
+      authButton.innerHTML = '<i class="fas fa-sign-in-alt me-1"></i> Entrar';
+      authButton.classList.replace('btn-primary', 'btn-outline-primary');
+    }
+  }
+
+  async handleLogin(e) {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value;
+    const senha = document.getElementById('loginPassword').value;
+
+    try {
+      const response = await fetch(`${this.API_BASE}/usuario/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, senha })
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        this.token = data.data.token;
+        localStorage.setItem('token', this.token);
+        this.state.usuario = data.data.usuario;
+        
+        this.mostrarFeedback('Login realizado com sucesso!', 'success');
+        this.modals.auth.hide();
+        this.atualizarUIUsuario();
+        this.carregarCarrinho();
+      } else {
+        this.mostrarFeedback(data.message, 'danger');
+      }
+    } catch (error) {
+      console.error('Erro no login:', error);
+      this.mostrarFeedback('Erro ao realizar login', 'danger');
+    }
+  }
+
+  async handleRegister(e) {
+    e.preventDefault();
+    const nome = document.getElementById('registerName').value;
+    const email = document.getElementById('registerEmail').value;
+    const senha = document.getElementById('registerPassword').value;
+
+    try {
+      const response = await fetch(`${this.API_BASE}/usuario/registrar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome, email, senha })
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        this.mostrarFeedback('Cadastro realizado com sucesso! Faça login.', 'success');
+        document.getElementById('register-tab').classList.remove('active');
+        document.getElementById('login-tab').classList.add('active');
+        document.getElementById('registerForm').reset();
+      } else {
+        this.mostrarFeedback(data.message, 'danger');
+      }
+    } catch (error) {
+      console.error('Erro no cadastro:', error);
+      this.mostrarFeedback('Erro ao realizar cadastro', 'danger');
+    }
+  }
+
+  // =========================
+  // CHECKOUT
+  // =========================
+  async checkout() {
+    if (!this.token) {
+      this.mostrarFeedback('Faça login para finalizar a compra', 'warning');
+      this.modals.auth.show();
+      return;
+    }
+
+    if (this.state.carrinho.length === 0) {
+      this.mostrarFeedback('Seu carrinho está vazio', 'warning');
+      return;
+    }
+
+    try {
+      const response = await fetch(`${this.API_BASE}/pedidos`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.setAuthHeader()
+        },
+        body: JSON.stringify({ 
+          endereco_entrega: "Endereço padrão", 
+          metodo_pagamento: "cartao" 
+        })
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        this.mostrarFeedback('Pedido realizado com sucesso!', 'success');
+        this.modals.cart.hide();
+        this.modals.confirmation.show();
+        this.state.carrinho = [];
+        this.atualizarContadorCarrinho(0);
+      } else {
+        this.mostrarFeedback(data.message, 'danger');
+      }
+    } catch (error) {
+      console.error('Erro ao finalizar pedido:', error);
+      this.mostrarFeedback('Erro ao processar pedido', 'danger');
+    }
+  }
+
+  // =========================
+  // UI FEEDBACK
+  // =========================
+  criarToastContainer() {
+    if (!document.getElementById('toast-container')) {
+      const div = document.createElement('div');
+      div.id = 'toast-container';
+      div.style.position = 'fixed';
+      div.style.top = '20px';
+      div.style.right = '20px';
+      div.style.zIndex = '1060';
+      div.style.maxWidth = '350px';
+      document.body.appendChild(div);
+    }
+  }
+
+  mostrarFeedback(mensagem, tipo) {
+    const toastContainer = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    
+    toast.className = `toast show align-items-center text-white bg-${tipo} border-0`;
+    toast.role = 'alert';
+    toast.setAttribute('aria-live', 'assertive');
+    toast.setAttribute('aria-atomic', 'true');
+    
+    toast.innerHTML = `
+      <div class="d-flex">
+        <div class="toast-body d-flex align-items-center">
+          <i class="fas ${tipo === 'success' ? 'fa-check-circle' : tipo === 'warning' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle'} me-2"></i>
+          ${mensagem}
+        </div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    `;
+    
+    toastContainer.appendChild(toast);
+
+    setTimeout(() => {
+      toast.remove();
+    }, 5000);
+  }
+
+  // =========================
+  // HANDLERS
+  // =========================
+  handleCategoria(e) {
+    e.preventDefault();
+    this.elements.categorias.forEach(t => t.classList.remove('active'));
+    e.currentTarget.classList.add('active');
+    this.carregarProdutos();
+  }
+}
+
+// Inicialização da aplicação
+document.addEventListener('DOMContentLoaded', () => {
+  window.app = new EcommerceApp();
+});

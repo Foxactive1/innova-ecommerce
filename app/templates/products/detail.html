@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+
+{% block title %}{{ produto.nome if produto else 'Produto' }} - InNovaEcom{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Mantido o CSS original sem alterações */
+    .product-gallery { border-radius: 12px; overflow: hidden; }
+    .product-gallery-main { height: 400px; object-fit: cover; background: #f8f9fa; }
+    .product-thumbnails { display: flex; gap: 10px; margin-top: 10px; overflow-x: auto; }
+    .product-thumbnail { width: 80px; height: 80px; object-fit: cover; border: 2px solid transparent; border-radius: 6px; cursor: pointer; transition: all 0.3s ease; }
+    .product-thumbnail.active { border-color: #0d6efd; }
+    .product-thumbnail:hover { transform: scale(1.05); }
+    .product-info-card { border-left: 4px solid #0d6efd; background: #f8f9fa; }
+    .product-actions { position: sticky; top: 20px; }
+    .quantity-control { width: 140px; }
+    .tab-content { border: 1px solid #dee2e6; border-top: none; border-radius: 0 0 8px 8px; padding: 20px; background: white; }
+    .spec-table td { padding: 10px 15px; border-bottom: 1px solid #dee2e6; }
+    .spec-table tr:last-child td { border-bottom: none; }
+    .review-card { border: 1px solid #dee2e6; border-radius: 8px; transition: transform 0.3s ease; }
+    .review-card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+    .related-product { transition: all 0.3s ease; }
+    .related-product:hover { transform: translateY(-5px); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/">Início</a></li>
+            <li class="breadcrumb-item"><a href="/produtos">Produtos</a></li>
+            {% if produto and produto.categoria %}
+            <li class="breadcrumb-item">
+                <a href="/produtos?categoria={{ produto.categoria.id }}">{{ produto.categoria.nome }}</a>
+            </li>
+            {% endif %}
+            <li class="breadcrumb-item active">{{ produto.nome if produto else 'Produto' }}</li>
+        </ol>
+    </nav>
+    
+    <div class="row">
+        <!-- Coluna da Esquerda: Imagens -->
+        <div class="col-lg-6 mb-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-3">
+                    <div class="product-gallery">
+                        <img id="mainImage" 
+                             src="{{ produto.imagem_principal if produto and produto.imagem_principal else 'https://picsum.photos/600/400?random=1' }}" 
+                             alt="{{ produto.nome if produto else 'Produto' }}" 
+                             class="product-gallery-main w-100 rounded">
+                    </div>
+                    <!-- Thumbnails: como não temos imagens múltiplas no backend atual, mostramos placeholders -->
+                    <div class="product-thumbnails">
+                        {% for i in range(1, 5) %}
+                        <img src="https://picsum.photos/150/150?random={{ i }}" 
+                             alt="Imagem {{ i }}" 
+                             class="product-thumbnail" 
+                             data-main="https://picsum.photos/600/400?random={{ i }}"
+                             onclick="changeMainImage(this)">
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Informações do Produto -->
+            <div class="product-info-card card mt-4 border-0">
+                <div class="card-body">
+                    <h6 class="card-title fw-bold mb-3">
+                        <i class="fa-solid fa-info-circle me-2 text-primary"></i>Informações do Produto
+                    </h6>
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <small class="text-muted">SKU:</small>
+                            <p class="mb-0 fw-semibold">{{ produto.sku if produto else 'N/A' }}</p>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small class="text-muted">Marca:</small>
+                            <p class="mb-0 fw-semibold">{{ produto.marca if produto else 'N/A' }}</p>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small class="text-muted">Peso:</small>
+                            <p class="mb-0 fw-semibold">{{ produto.peso if produto else 'N/A' }} kg</p>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small class="text-muted">Estoque:</small>
+                            <p class="mb-0 fw-semibold">{{ produto.estoque if produto else 0 }} unidades</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Coluna da Direita: Detalhes e Compra -->
+        <div class="col-lg-6">
+            <div class="product-actions">
+                <!-- Categoria e Avaliação (placeholder) -->
+                <div class="mb-3">
+                    {% if produto and produto.categoria %}
+                    <span class="badge bg-primary mb-2">{{ produto.categoria.nome }}</span>
+                    {% endif %}
+                    <div class="d-flex align-items-center">
+                        <div class="text-warning me-2">
+                            <!-- Estrelas fixas por enquanto -->
+                            <i class="fa-regular fa-star"></i>
+                            <i class="fa-regular fa-star"></i>
+                            <i class="fa-regular fa-star"></i>
+                            <i class="fa-regular fa-star"></i>
+                            <i class="fa-regular fa-star"></i>
+                        </div>
+                        <small class="text-muted">(0 avaliações)</small>
+                    </div>
+                </div>
+                
+                <!-- Nome do Produto -->
+                <h1 class="h2 fw-bold mb-3">{{ produto.nome if produto else 'Produto' }}</h1>
+                
+                <!-- Preço -->
+                <div class="mb-4">
+                    {% if produto %}
+                        {% if produto.preco_promocional and produto.preco_promocional < produto.preco %}
+                        <div class="d-flex align-items-center">
+                            <span class="text-danger fs-2 fw-bold me-3" id="productPrice">
+                                R$ {{ "%.2f"|format(produto.preco_promocional) }}
+                            </span>
+                            <span class="text-muted text-decoration-line-through">
+                                R$ {{ "%.2f"|format(produto.preco) }}
+                            </span>
+                            <span class="badge bg-danger ms-2">
+                                {{ ((1 - produto.preco_promocional/produto.preco) * 100)|round|int }}% OFF
+                            </span>
+                        </div>
+                        {% else %}
+                        <span class="fs-2 fw-bold text-dark" id="productPrice">
+                            R$ {{ "%.2f"|format(produto.preco) }}
+                        </span>
+                        {% endif %}
+                    {% else %}
+                        <span class="fs-2 fw-bold text-dark">R$ 0,00</span>
+                    {% endif %}
+                </div>
+                
+                <!-- Descrição Curta -->
+                <p class="text-muted mb-4">
+                    {{ produto.descricao_curta if produto else 'Descrição do produto.' }}
+                </p>
+                
+                <!-- Estoque -->
+                <div class="mb-4">
+                    {% if produto and produto.estoque > 0 %}
+                    <div class="d-flex align-items-center">
+                        <i class="fa-solid fa-check-circle text-success me-2"></i>
+                        <span class="text-success fw-semibold">Em estoque</span>
+                        <small class="text-muted ms-2">({{ produto.estoque }} disponíveis)</small>
+                    </div>
+                    {% else %}
+                    <div class="d-flex align-items-center">
+                        <i class="fa-solid fa-times-circle text-danger me-2"></i>
+                        <span class="text-danger fw-semibold">Esgotado</span>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <!-- Controles de Quantidade e Ações -->
+                {% if produto and produto.estoque > 0 %}
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-body">
+                        <div class="row g-3 align-items-center">
+                            <div class="col-auto">
+                                <label class="form-label mb-0">Quantidade:</label>
+                            </div>
+                            <div class="col-auto">
+                                <div class="input-group quantity-control">
+                                    <button class="btn btn-outline-secondary" type="button" onclick="decreaseQuantity()">
+                                        <i class="fa-solid fa-minus"></i>
+                                    </button>
+                                    <input type="number" class="form-control text-center" 
+                                           id="productQuantity" value="1" min="1" 
+                                           max="{{ produto.estoque }}">
+                                    <button class="btn btn-outline-secondary" type="button" onclick="increaseQuantity()">
+                                        <i class="fa-solid fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Botões de Ação -->
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary btn-lg" onclick="addToCart()">
+                        <i class="fa-solid fa-cart-plus me-2"></i>Adicionar ao Carrinho
+                    </button>
+                    <button class="btn btn-outline-primary" onclick="buyNow()">
+                        <i class="fa-solid fa-bolt me-2"></i>Comprar Agora
+                    </button>
+                </div>
+                {% else %}
+                <div class="alert alert-warning">
+                    <i class="fa-solid fa-clock me-2"></i>
+                    Produto indisponível no momento.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Tabs de Detalhes -->
+    <div class="mt-5">
+        <ul class="nav nav-tabs" id="productTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#desc" type="button">Descrição</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#specs" type="button">Especificações</button>
+            </li>
+        </ul>
+        <div class="tab-content" id="productTabsContent">
+            <div class="tab-pane fade show active" id="desc" role="tabpanel">
+                <div class="product-description p-3">
+                    {{ produto.descricao if produto else 'Descrição detalhada não disponível.' }}
+                </div>
+            </div>
+            <div class="tab-pane fade" id="specs" role="tabpanel">
+                <table class="spec-table w-100">
+                    <tr><td class="fw-semibold">SKU</td><td>{{ produto.sku if produto else 'N/A' }}</td></tr>
+                    <tr><td class="fw-semibold">Marca</td><td>{{ produto.marca if produto else 'N/A' }}</td></tr>
+                    <tr><td class="fw-semibold">Peso</td><td>{{ produto.peso if produto else 'N/A' }} kg</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Funções auxiliares
+function changeMainImage(element) {
+    document.getElementById('mainImage').src = element.dataset.main;
+    document.querySelectorAll('.product-thumbnail').forEach(img => img.classList.remove('active'));
+    element.classList.add('active');
+}
+
+function decreaseQuantity() {
+    const input = document.getElementById('productQuantity');
+    if (parseInt(input.value) > 1) input.value = parseInt(input.value) - 1;
+}
+
+function increaseQuantity() {
+    const input = document.getElementById('productQuantity');
+    const max = parseInt(input.max) || 99;
+    if (parseInt(input.value) < max) input.value = parseInt(input.value) + 1;
+}
+
+function addToCart() {
+    const productId = {{ produto.id if produto else 0 }};
+    const quantity = parseInt(document.getElementById('productQuantity').value);
+    
+    if (!productId) {
+        alert('Produto não disponível');
+        return;
+    }
+    
+    // Usar o carrinho global ou fallback via API
+    if (window.cart && window.cart.addItem) {
+        const produto = {
+            id: productId,
+            nome: "{{ produto.nome|e if produto else '' }}",
+            preco: {{ produto.preco_final|float if produto else 0 }},
+            imagem_url: "{{ produto.imagem_principal if produto else '' }}"
+        };
+        window.cart.addItem(produto);
+    } else {
+        // Fallback: adicionar via API diretamente
+        fetch('/api/carrinho', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${Auth.getToken() || ''}`
+            },
+            body: JSON.stringify({ produto_id: productId, quantidade: quantity })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                alert('Produto adicionado!');
+                if (window.app) window.app.loadCartCount();
+            } else {
+                alert('Erro: ' + data.message);
+            }
+        })
+        .catch(err => alert('Erro de conexão'));
+    }
+}
+
+function buyNow() {
+    addToCart();
+    setTimeout(() => window.location.href = '/checkout', 500);
+}
+
+// Inicializar
+document.addEventListener('DOMContentLoaded', () => {
+    // Ativar primeiro thumbnail
+    const firstThumb = document.querySelector('.product-thumbnail');
+    if (firstThumb) firstThumb.classList.add('active');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block title %}Cadastro - InNovaEcom{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-lg border-0">
+                <div class="card-header bg-success text-white text-center py-3">
+                    <h4 class="mb-0"><i class="fa-solid fa-user-plus me-2"></i>Criar Conta</h4>
+                    <p class="mb-0 mt-2 small opacity-75">Junte-se à nossa comunidade</p>
+                </div>
+                <div class="card-body p-4">
+                    <form id="registerForm">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="nome" class="form-label fw-semibold">Nome Completo *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fa-solid fa-user"></i></span>
+                                    <input type="text" class="form-control" id="nome" name="nome" required 
+                                           placeholder="Seu nome completo" autocomplete="name">
+                                </div>
+                                <div class="form-text">Como você gostaria de ser chamado</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="email" class="form-label fw-semibold">Email *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fa-solid fa-envelope"></i></span>
+                                    <input type="email" class="form-control" id="email" name="email" required
+                                           placeholder="seu@email.com" autocomplete="email">
+                                </div>
+                                <div class="form-text">Seu melhor email</div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="senha" class="form-label fw-semibold">Senha *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
+                                    <input type="password" class="form-control" id="senha" name="senha" required
+                                           placeholder="Mínimo 8 caracteres" autocomplete="new-password">
+                                </div>
+                                <div class="password-strength mt-2">
+                                    <div class="progress" style="height: 5px;">
+                                        <div class="progress-bar" id="passwordStrength" role="progressbar" style="width: 0%"></div>
+                                    </div>
+                                    <small class="text-muted" id="passwordHint"></small>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="confirmarSenha" class="form-label fw-semibold">Confirmar Senha *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
+                                    <input type="password" class="form-control" id="confirmarSenha" name="confirmarSenha" required
+                                           placeholder="Digite novamente" autocomplete="new-password">
+                                </div>
+                                <div class="form-text" id="passwordMatch"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="termos" required>
+                                <label class="form-check-label" for="termos">
+                                    Li e concordo com os <a href="/termos" target="_blank">Termos de Uso</a> 
+                                    e <a href="/politica-privacidade" target="_blank">Política de Privacidade</a>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">
+                            <i class="fa-solid fa-user-check me-2"></i>Criar Conta
+                        </button>
+                    </form>
+                    
+                    <div class="mt-4 pt-3 text-center border-top">
+                        <p class="mb-2">Já tem uma conta?</p>
+                        <a href="/login" class="btn btn-outline-success btn-sm">
+                            <i class="fa-solid fa-right-to-bracket me-1"></i>Fazer Login
+                        </a>
+                    </div>
+                </div>
+                <div class="card-footer text-center bg-light">
+                    <a href="/" class="text-decoration-none small">
+                        <i class="fa-solid fa-arrow-left me-1"></i>Voltar para home
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Função helper para mostrar mensagens (fallback seguro)
+function showMessage(message, type = 'info') {
+    if (window.app && typeof window.app.showToast === 'function') {
+        window.app.showToast(message, type);
+    } else {
+        alert(message);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const registerForm = document.getElementById('registerForm');
+    const submitBtn = registerForm.querySelector('button[type="submit"]');
+    const senhaInput = document.getElementById('senha');
+    const confirmarSenhaInput = document.getElementById('confirmarSenha');
+    const passwordStrength = document.getElementById('passwordStrength');
+    const passwordHint = document.getElementById('passwordHint');
+    const passwordMatch = document.getElementById('passwordMatch');
+    
+    // Função para verificar força da senha
+    function checkPasswordStrength(password) {
+        let strength = 0;
+        if (password.length >= 8) strength += 25;
+        if (/[A-Z]/.test(password)) strength += 25;
+        if (/[a-z]/.test(password)) strength += 25;
+        if (/[0-9]/.test(password)) strength += 15;
+        if (/[^A-Za-z0-9]/.test(password)) strength += 10;
+        
+        passwordStrength.style.width = strength + '%';
+        
+        if (strength < 50) {
+            passwordStrength.className = 'progress-bar bg-danger';
+            passwordHint.textContent = 'Senha fraca';
+        } else if (strength < 75) {
+            passwordStrength.className = 'progress-bar bg-warning';
+            passwordHint.textContent = 'Senha média';
+        } else {
+            passwordStrength.className = 'progress-bar bg-success';
+            passwordHint.textContent = 'Senha forte';
+        }
+    }
+    
+    // Função para verificar se senhas coincidem
+    function checkPasswordMatch() {
+        const senha = senhaInput.value;
+        const confirmar = confirmarSenhaInput.value;
+        
+        if (!senha || !confirmar) {
+            passwordMatch.textContent = '';
+            passwordMatch.className = 'form-text';
+            return false;
+        }
+        
+        if (senha === confirmar) {
+            passwordMatch.textContent = '✓ Senhas coincidem';
+            passwordMatch.className = 'form-text text-success';
+            return true;
+        } else {
+            passwordMatch.textContent = '✗ Senhas não coincidem';
+            passwordMatch.className = 'form-text text-danger';
+            return false;
+        }
+    }
+    
+    // Event listeners
+    senhaInput.addEventListener('input', function() {
+        checkPasswordStrength(this.value);
+        checkPasswordMatch();
+    });
+    
+    confirmarSenhaInput.addEventListener('input', checkPasswordMatch);
+    
+    // Submit do formulário
+    registerForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const nome = document.getElementById('nome').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const senha = senhaInput.value;
+        const termos = document.getElementById('termos').checked;
+        
+        // Validações
+        if (!nome || !email || !senha) {
+            showMessage('Por favor, preencha todos os campos obrigatórios!', 'error');
+            return;
+        }
+        
+        if (!termos) {
+            showMessage('Você precisa aceitar os Termos de Uso para continuar.', 'error');
+            return;
+        }
+        
+        if (!checkPasswordMatch()) {
+            showMessage('As senhas não coincidem!', 'error');
+            return;
+        }
+        
+        // Validação de email
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            showMessage('Por favor, insira um email válido!', 'error');
+            return;
+        }
+        
+        // Validação de senha
+        if (senha.length < 8) {
+            showMessage('A senha deve ter pelo menos 8 caracteres!', 'error');
+            return;
+        }
+        
+        // Desabilitar botão e mostrar loading
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Criando conta...';
+        submitBtn.disabled = true;
+        
+        try {
+            // Usar o método register do app se disponível
+            if (window.app && typeof window.app.register === 'function') {
+                const success = await window.app.register(nome, email, senha);
+                if (success) {
+                    registerForm.reset();
+                    passwordStrength.style.width = '0%';
+                    passwordHint.textContent = '';
+                    passwordMatch.textContent = '';
+                } else {
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }
+            } else {
+                // Fallback manual
+                const response = await fetch('/api/auth/registro', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nome, email, senha })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage('Cadastro realizado com sucesso! Redirecionando para login...', 'success');
+                    registerForm.reset();
+                    passwordStrength.style.width = '0%';
+                    passwordHint.textContent = '';
+                    passwordMatch.textContent = '';
+                    setTimeout(() => window.location.href = '/login', 2000);
+                } else {
+                    showMessage(data.message || 'Erro ao criar conta. Tente novamente.', 'error');
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }
+            }
+        } catch (error) {
+            console.error('Erro:', error);
+            showMessage('Erro de conexão. Tente novamente.', 'error');
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+        }
+    });
+});
+</script>
+{% endblock %}
