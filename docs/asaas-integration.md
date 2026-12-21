@@ -13,7 +13,8 @@ Defina no ambiente do backend:
 - `ASAAS_ENABLED=false` até concluir a homologação.
 - `ASAAS_BASE_URL=https://api-sandbox.asaas.com/v3` para Sandbox.
 - `ASAAS_API_KEY`: chave privada do mesmo ambiente.
-- `ASAAS_WEBHOOK_TOKEN`: token aleatório exclusivo, de 32 a 255 caracteres, sem espaços. Não reutilize a API Key.\n- O CPF/CNPJ é obrigatório para criar um pagador novo; o checkout solicita esse dado apenas quando o cadastro Asaas ainda não existe.
+- `ASAAS_WEBHOOK_TOKEN`: token aleatório exclusivo, de 32 a 255 caracteres, sem espaços. Não reutilize a API Key.
+- O CPF/CNPJ é obrigatório para criar um pagador novo; o checkout solicita esse dado apenas quando o cadastro Asaas ainda não existe.
 
 Permissões mínimas da chave: CUSTOMER:READ, CUSTOMER:WRITE e PAYMENT:WRITE; para estornos, também PAYMENT_REFUND:WRITE. Em Produção, substitua a URL pela base oficial `https://api.asaas.com/v3` e utilize a chave de Produção correspondente. Nunca exponha essas variáveis no frontend ou no repositório.
 
