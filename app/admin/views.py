@@ -1,16 +1,65 @@
 # app/admin/views.py
-from flask import render_template, request, redirect, url_for, flash
+from flask import render_template, request, redirect, url_for, flash, session
 from app.admin import admin_bp
 from app.admin.decorators import admin_required
 from app.services.admin_service import AdminService
 from app.services.produto_service import ProdutoService
 from app.services.pedido_service import PedidoService
-from app.extensions import db
+from app.extensions import db, limiter
+from app.services.auth_service import AuthService
 from app.models.usuario import Usuario
 from app.models.produto import Produto
 from app.models.categoria import Categoria
 from app.models.pedido import Pedido
 from app.models.cupom import Cupom
+
+@admin_bp.route("/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute")
+def login():
+    """Autenticação administrativa por formulário protegido contra CSRF."""
+    if request.method == "GET":
+        user_id = session.get("admin_user_id")
+        if user_id:
+            usuario = Usuario.query.filter_by(
+                id=user_id, ativo=True, admin=True
+            ).first()
+            if usuario:
+                return redirect(url_for("admin.dashboard"))
+            session.clear()
+        return render_template("admin/login.html")
+
+    email = request.form.get("email", "").strip().lower()
+    senha = request.form.get("senha", "")
+    if not email or not senha:
+        flash("Informe email e senha.", "danger")
+        return render_template("admin/login.html"), 400
+
+    resultado, erro = AuthService.login(email, senha)
+    if erro:
+        flash("Credenciais inválidas ou conta indisponível.", "danger")
+        return render_template("admin/login.html"), 401
+
+    usuario = Usuario.query.filter_by(email=email, ativo=True, admin=True).first()
+    if usuario is None:
+        session.clear()
+        flash("Esta conta não possui acesso administrativo.", "danger")
+        return render_template("admin/login.html"), 403
+
+    # Trocar a sessão antes de gravar a identidade autenticada.
+    session.clear()
+    session["admin_user_id"] = usuario.id
+    session.permanent = True
+    flash("Acesso administrativo autorizado.", "success")
+    return redirect(url_for("admin.dashboard"))
+
+
+@admin_bp.route("/logout", methods=["POST"])
+def logout():
+    """Encerra a sessão administrativa."""
+    session.clear()
+    flash("Sessão administrativa encerrada.", "info")
+    return redirect(url_for("admin.login"))
+
 
 @admin_bp.route('/')
 @admin_bp.route('/dashboard')
