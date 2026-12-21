@@ -69,7 +69,7 @@ def iniciar_checkout():
         return api_response(False, erro, status_code=400)
 
     try:
-        cobranca = AsaasService.criar_cobranca_hospedada(pedido, usuario)
+        cobranca = AsaasService.criar_cobranca_hospedada(\n            pedido, usuario, cpf_cnpj=payload.get("cpf_cnpj")\n        )
         pedido.transacao_id = cobranca["payment_id"]
         db.session.commit()
     except AsaasError as exc:

@@ -1,10 +1,7 @@
-"""Cliente HTTP mínimo para cobranças hospedadas pelo Asaas.
-
-Os dados do cartão nunca passam pela aplicação: o comprador escolhe PIX ou
-cartão na página segura de pagamento hospedada pelo Asaas.
-"""
+"""Cliente HTTP mínimo para cobranças hospedadas pelo Asaas."""
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
+import re
 
 import requests
 from flask import current_app
@@ -32,10 +29,8 @@ class AsaasService:
         api_key, base_url = cls._settings()
         try:
             response = requests.request(
-                method,
-                f"{base_url}/{path.lstrip('/')}",
-                json=payload,
-                params=params,
+                method, f"{base_url}/{path.lstrip('/')}",
+                json=payload, params=params,
                 headers={
                     "access_token": api_key,
                     "Content-Type": "application/json",
@@ -46,12 +41,9 @@ class AsaasService:
         except requests.RequestException as exc:
             current_app.logger.exception("Falha de comunicação com Asaas.")
             raise AsaasError("Não foi possível comunicar com o gateway.") from exc
-
         if not response.ok:
             current_app.logger.error(
-                "Asaas retornou HTTP %s ao executar %s.",
-                response.status_code,
-                path,
+                "Asaas retornou HTTP %s ao executar %s.", response.status_code, path
             )
             raise AsaasError("O gateway não conseguiu iniciar o pagamento.")
         try:
@@ -60,7 +52,7 @@ class AsaasService:
             raise AsaasError("Resposta inválida recebida do gateway.") from exc
 
     @classmethod
-    def _obter_ou_criar_cliente(cls, usuario):
+    def _obter_ou_criar_cliente(cls, usuario, cpf_cnpj=None):
         reference = f"innovaecom-user-{usuario.id}"
         result = cls._request(
             "GET", "/customers", params={"externalReference": reference, "limit": 1}
@@ -69,16 +61,18 @@ class AsaasService:
         if customers and customers[0].get("id"):
             return customers[0]["id"]
 
+        cpf = re.sub(r"\\D", "", str(usuario.cpf or cpf_cnpj or ""))
+        if len(cpf) not in (11, 14):
+            raise AsaasError("Informe um CPF ou CNPJ válido para cadastrar o pagador.")
+
         customer_payload = {
             "name": usuario.nome,
             "email": usuario.email,
+            "cpfCnpj": cpf,
             "externalReference": reference,
         }
-        if usuario.cpf:
-            customer_payload["cpfCnpj"] = usuario.cpf
         if usuario.telefone:
             customer_payload["mobilePhone"] = usuario.telefone
-
         customer = cls._request("POST", "/customers", payload=customer_payload)
         customer_id = customer.get("id")
         if not customer_id:
@@ -86,15 +80,14 @@ class AsaasService:
         return customer_id
 
     @classmethod
-    def criar_cobranca_hospedada(cls, pedido, usuario):
+    def criar_cobranca_hospedada(cls, pedido, usuario, cpf_cnpj=None):
         """Cria cobrança UNDEFINED com seleção de PIX/cartão no Asaas."""
-        customer_id = cls._obter_ou_criar_cliente(usuario)
+        customer_id = cls._obter_ou_criar_cliente(usuario, cpf_cnpj)
         amount = Decimal(str(pedido.total)).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
         )
         payment = cls._request(
-            "POST",
-            "/payments",
+            "POST", "/payments",
             payload={
                 "customer": customer_id,
                 "billingType": "UNDEFINED",
