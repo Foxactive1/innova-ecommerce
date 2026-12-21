@@ -31,8 +31,9 @@ class AuthService:
         
         # Gerar tokens
         additional_claims = {'admin': usuario.admin, 'nome': usuario.nome}
-        access_token = create_access_token(identity=usuario.id, additional_claims=additional_claims)
-        refresh_token = create_refresh_token(identity=usuario.id)
+        # JWT "sub" deve ser string para compatibilidade com validação PyJWT.
+        access_token = create_access_token(identity=str(usuario.id), additional_claims=additional_claims)
+        refresh_token = create_refresh_token(identity=str(usuario.id))
         
         LogAcesso.registrar(email=email, sucesso=True, usuario_id=usuario.id, ip=ip)
         
@@ -82,7 +83,7 @@ class AuthService:
             return None, "Usuário inválido ou inativo"
         
         additional_claims = {'admin': usuario.admin, 'nome': usuario.nome}
-        access_token = create_access_token(identity=identity, additional_claims=additional_claims)
+        access_token = create_access_token(identity=str(identity), additional_claims=additional_claims)
         return {'access_token': access_token}, None
 
     @staticmethod
@@ -94,7 +95,7 @@ class AuthService:
         
         token_blacklist = TokenBlacklist(
             jti=jti,
-            usuario_id=identity,
+            usuario_id=int(identity),
             expiracao=exp,
             motivo='logout'
         )
