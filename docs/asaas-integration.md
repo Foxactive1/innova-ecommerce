@@ -62,3 +62,22 @@ O Asaas envia o token no header `asaas-access-token`. Esse token é diferente da
 ## Limitações conhecidas antes de Produção
 
 A criação de cobrança precisa de uma camada adicional de idempotência por tentativa de checkout para recuperar com segurança respostas inconclusivas ou concorrentes. Em caso de timeout na criação, não repita cegamente a operação: concilie pelo `externalReference` do pedido na API/Logs do Asaas. O gateway permanece desativado por padrão até que esse cenário seja tratado e os testes Sandbox sejam concluídos.
+
+
+## Estorno administrativo
+
+O endpoint administrativo `POST /api/admin/pedidos/{pedido_id}/estorno` solicita um estorno total ou parcial ao Asaas. Exige JWT de administrador e cobrança Asaas vinculada ao pedido.
+
+Exemplo de estorno integral:
+
+```json
+{"descricao": "Solicitação de cancelamento pelo cliente"}
+```
+
+Exemplo de estorno parcial:
+
+```json
+{"valor": 25.50, "descricao": "Devolução parcial de item"}
+```
+
+A resposta HTTP 202 significa que a solicitação foi enviada, não que o dinheiro já foi devolvido. A aplicação mantém o pedido como `estorno_solicitado` e só atualiza para estorno parcial ou total quando receber os eventos `PAYMENT_PARTIALLY_REFUNDED` ou `PAYMENT_REFUNDED`. Eventos `PAYMENT_REFUND_IN_PROGRESS` e `PAYMENT_REFUND_DENIED` também são tratados. A chave Asaas deve possuir a permissão `PAYMENT_REFUND:WRITE`.

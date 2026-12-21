@@ -102,3 +102,15 @@ class AsaasService:
         if not payment_id or not invoice_url:
             raise AsaasError("O gateway não retornou uma URL de pagamento válida.")
         return {"payment_id": payment_id, "invoice_url": invoice_url}
+
+    @classmethod
+    def solicitar_estorno(cls, payment_id, *, value=None, description=None):
+        """Solicita estorno total ou parcial; a conclusão é confirmada por Webhook."""
+        payload = {}
+        if value is not None:
+            payload["value"] = float(Decimal(str(value)).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            ))
+        if description:
+            payload["description"] = str(description)[:500]
+        return cls._request("POST", f"/payments/{payment_id}/refund", payload=payload)
