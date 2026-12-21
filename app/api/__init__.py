@@ -15,6 +15,7 @@ def register_api_blueprints(app):
     from app.api.carrinho import carrinho_bp
     from app.api.categorias import categorias_bp
     from app.api.cupons import cupons_bp
+    from app.api.health import health_bp
     from app.api.pedidos import pedidos_bp
     from app.api.produtos import produtos_bp
     from app.api.usuario import usuario_bp
@@ -27,6 +28,7 @@ def register_api_blueprints(app):
         (carrinho_bp, "/api/carrinho"),
         (pedidos_bp, "/api/pedidos"),
         (cupons_bp, "/api/cupons"),
+        (health_bp, "/api/health"),
         (admin_api_bp, "/api/admin"),
     ]
 
