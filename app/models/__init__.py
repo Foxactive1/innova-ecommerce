@@ -17,25 +17,12 @@ from app.models.log_pedido import LogPedido
 from app.models.log_uso_cupom import LogUsoCupom
 from app.models.movimentacao_estoque import MovimentacaoEstoque
 from app.models.configuracao_sistema import ConfiguracaoSistema
+from app.models.asaas_webhook_event import AsaasWebhookEvent
 
 __all__ = [
-    'BaseModel',
-    'TimestampMixin',
-    'Usuario',
-    'Endereco',
-    'Categoria',
-    'Produto',
-    'ImagemProduto',
-    'CarrinhoItem',
-    'Pedido',
-    'PedidoItem',
-    'AvaliacaoProduto',
-    'Cupom',
-    'LogAcesso',
-    'TokenBlacklist',
-    'LogAuditoria',
-    'LogPedido',
-    'LogUsoCupom',
-    'MovimentacaoEstoque',
-    'ConfiguracaoSistema',
+    "BaseModel", "TimestampMixin", "Usuario", "Endereco", "Categoria",
+    "Produto", "ImagemProduto", "CarrinhoItem", "Pedido", "PedidoItem",
+    "AvaliacaoProduto", "Cupom", "LogAcesso", "TokenBlacklist",
+    "LogAuditoria", "LogPedido", "LogUsoCupom", "MovimentacaoEstoque",
+    "ConfiguracaoSistema", "AsaasWebhookEvent",
 ]

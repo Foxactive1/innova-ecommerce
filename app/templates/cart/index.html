@@ -2,40 +2,102 @@
 {% block title %}Carrinho - InNovaEcom{% endblock %}
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h2 mb-0"><i class="fa-solid fa-shopping-cart me-2"></i>Meu Carrinho</h1>
-        <a href="/produtos" class="btn btn-outline-primary">Continuar comprando</a>
-    </div>
-    <div class="row g-4">
-        <div class="col-lg-8">
-            <div class="card"><div class="card-body" id="cartItems">
-                <div class="text-center py-5 text-muted">Carregando carrinho...</div>
-            </div></div>
-        </div>
-        <div class="col-lg-4">
-            <div class="card">
-                <div class="card-header"><h5 class="mb-0">Resumo do pedido</h5></div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Subtotal</span><strong id="subtotal">R$ 0,00</strong>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Frete</span><span id="frete" class="text-muted">Calculado na finalização</span>
-                    </div>
-                    <div class="d-flex justify-content-between mb-3">
-                        <span>Desconto</span><span id="desconto" class="text-muted">Aplicado no checkout</span>
-                    </div>
-                    <hr>
-                    <div class="d-flex justify-content-between fs-5">
-                        <strong>Total parcial</strong><strong id="total">R$ 0,00</strong>
-                    </div>
-                    <p class="small text-muted mt-3">O valor final, o frete e eventuais descontos devem ser calculados e confirmados pelo servidor.</p>
-                    <button class="btn btn-success btn-lg w-100 mt-2" id="checkout-btn" disabled>
-                        <i class="fa-solid fa-lock me-2"></i>Finalizar Compra
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h2 mb-0"><i class="fa-solid fa-shopping-cart me-2"></i>Meu Carrinho</h1>
+    <a href="/produtos" class="btn btn-outline-primary">Continuar comprando</a>
+  </div>
+  <div id="cartAlert" aria-live="polite"></div>
+  <div class="row g-4">
+    <div class="col-lg-8"><div class="card"><div class="card-body" id="cartItems"><div class="text-center py-5 text-muted">Carregando carrinho...</div></div></div></div>
+    <div class="col-lg-4"><div class="card">
+      <div class="card-header"><h5 class="mb-0">Resumo do pedido</h5></div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><strong id="subtotal">R$ 0,00</strong></div>
+        <div class="d-flex justify-content-between mb-2"><span>Frete</span><span id="frete" class="text-muted">Calculado na finalização</span></div>
+        <div class="d-flex justify-content-between mb-3"><span>Desconto</span><span id="desconto" class="text-muted">Aplicado no checkout</span></div>
+        <hr><div class="d-flex justify-content-between fs-5"><strong>Total parcial</strong><strong id="total">R$ 0,00</strong></div>
+        <p class="small text-muted mt-3">O valor final, o frete e eventuais descontos serão calculados e confirmados pelo servidor.</p>
+        <a class="btn btn-success btn-lg w-100 mt-2" href="/checkout"><i class="fa-solid fa-lock me-2"></i>Finalizar Compra</a>
+      </div>
+    </div></div>
+  </div>
 </div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const container = document.getElementById("cartItems");
+  const alertBox = document.getElementById("cartAlert");
+  const money = (value) => new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"}).format(Number(value || 0));
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const showError = (message) => { alertBox.className = "alert alert-danger"; alertBox.textContent = message; };
+
+  const loadCart = async () => {
+    if (!Auth.isAuthenticated()) {
+      container.innerHTML = '<div class="text-center py-5"><p>Entre na sua conta para visualizar seu carrinho.</p><a href="/login?redirect=%2Fcarrinho" class="btn btn-primary">Entrar</a></div>';
+      return;
+    }
+    try {
+      const response = await Auth.authFetch("/api/carrinho/");
+      if (!response.success) throw new Error(response.message || "Não foi possível carregar o carrinho.");
+      const cart = response.data;
+      const items = cart && cart.itens || [];
+      document.getElementById("subtotal").textContent = money(cart && cart.subtotal);
+      document.getElementById("total").textContent = money(cart && cart.subtotal);
+      const badge = document.getElementById("cartBadge");
+      if (badge) badge.textContent = String(cart && cart.total_itens || 0);
+      if (!items.length) {
+        container.innerHTML = '<div class="text-center py-5"><i class="fa-solid fa-cart-shopping fa-2x text-muted mb-3"></i><p class="text-muted">Seu carrinho está vazio.</p><a href="/produtos" class="btn btn-primary">Explorar produtos</a></div>';
+        return;
+      }
+      container.innerHTML = items.map((item) => {
+        const product = item.produto || {};
+        const image = product.imagem_url || "/static/images/placeholder.jpg";
+        return '<div class="d-flex align-items-center gap-3 border-bottom py-3">' +
+          '<img src="' + escapeHtml(image) + '" alt="' + escapeHtml(product.nome || "Produto") + '" style="width:76px;height:76px;object-fit:cover" class="rounded">' +
+          '<div class="flex-grow-1"><div class="fw-semibold">' + escapeHtml(product.nome || "Produto") + '</div>' +
+          '<div class="small text-muted">' + money(item.preco_unitario) + ' cada</div>' +
+          '<div class="d-flex align-items-center gap-2 mt-2">' +
+          '<button class="btn btn-sm btn-outline-secondary" data-action="decrease" data-item-id="' + item.id + '" aria-label="Diminuir">−</button>' +
+          '<span class="small">' + Number(item.quantidade) + '</span>' +
+          '<button class="btn btn-sm btn-outline-secondary" data-action="increase" data-item-id="' + item.id + '" aria-label="Aumentar">+</button>' +
+          '<button class="btn btn-sm btn-link text-danger ms-2" data-action="remove" data-item-id="' + item.id + '">Remover</button></div></div>' +
+          '<strong class="text-nowrap">' + money(item.subtotal) + '</strong></div>';
+      }).join("");
+    } catch (error) {
+      showError(error.message || "Falha ao carregar carrinho.");
+      container.textContent = "Não foi possível carregar os itens.";
+    }
+  };
+
+  container.addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const itemId = button.dataset.itemId;
+    const action = button.dataset.action;
+    button.disabled = true;
+    try {
+      if (action === "remove") {
+        const response = await Auth.authFetch("/api/carrinho/" + itemId, {method:"DELETE"});
+        if (!response.success) throw new Error(response.message || "Não foi possível remover o item.");
+      } else {
+        const row = button.closest(".d-flex.align-items-center");
+        const quantity = Number(row.querySelector("span.small").textContent);
+        const nextQuantity = quantity + (action === "increase" ? 1 : -1);
+        if (nextQuantity < 1) return;
+        const response = await Auth.authFetch("/api/carrinho/" + itemId, {
+          method:"PUT", body:JSON.stringify({quantidade:nextQuantity})
+        });
+        if (!response.success) throw new Error(response.message || "Não foi possível atualizar a quantidade.");
+      }
+      await loadCart();
+    } catch (error) {
+      showError(error.message || "Falha ao atualizar carrinho.");
+      button.disabled = false;
+    }
+  });
+
+  await loadCart();
+});
+</script>
 {% endblock %}
