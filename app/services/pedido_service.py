@@ -126,14 +126,14 @@ class PedidoService:
     def obter_pedido(pedido_id, usuario_id=None):
         query = Pedido.query.filter_by(id=pedido_id)
         if usuario_id is not None:
-            query = query.filter_by(usuario_id=usuario_id)
+            query = query.filter_by(usuario_id=int(usuario_id))
         return query.first()
 
     @staticmethod
     def obter_por_transacao(transacao_id, usuario_id):
         return Pedido.query.filter_by(
             transacao_id=transacao_id,
-            usuario_id=usuario_id,
+            usuario_id=int(usuario_id),
         ).first()
 
     @staticmethod
@@ -179,8 +179,13 @@ class PedidoService:
     @staticmethod
     def cancelar_pedido(pedido_id, usuario_id):
         """Cancela somente pedido pendente do próprio usuário; nunca estorna estoque duas vezes."""
+        try:
+            authenticated_user_id = int(usuario_id)
+        except (TypeError, ValueError):
+            return False, "Pedido não encontrado"
+
         pedido = Pedido.query.filter_by(id=pedido_id).with_for_update().first()
-        if not pedido or pedido.usuario_id != usuario_id:
+        if not pedido or pedido.usuario_id != authenticated_user_id:
             return False, "Pedido não encontrado"
 
         if pedido.status == "cancelado":
