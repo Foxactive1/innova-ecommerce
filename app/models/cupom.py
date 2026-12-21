@@ -31,11 +31,20 @@ class Cupom(BaseModel):
 
     def esta_valido(self, valor_pedido=Decimal('0.00'), usuario_id=None):
         agora = datetime.now(timezone.utc)
+        inicio = self.data_inicio
+        fim = self.data_fim
+        # PostgreSQL/SQLite podem devolver DateTime sem tzinfo, embora o modelo
+        # compare sempre em UTC. Normalizar evita TypeError naive/aware.
+        if inicio.tzinfo is None:
+            inicio = inicio.replace(tzinfo=timezone.utc)
+        if fim.tzinfo is None:
+            fim = fim.replace(tzinfo=timezone.utc)
+
         if not self.ativo:
             return False, "Cupom inativo"
-        if agora < self.data_inicio:
+        if agora < inicio:
             return False, "Cupom ainda não disponível"
-        if agora > self.data_fim:
+        if agora > fim:
             return False, "Cupom expirado"
         if self.limite_uso is not None and self.usado >= self.limite_uso:
             return False, "Limite de uso atingido"
