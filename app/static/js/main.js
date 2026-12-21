@@ -216,12 +216,23 @@
 
             const grid = document.getElementById("categoriesGrid");
             if (grid) {
+                const categoryIcon = (name) => {
+                    const value = String(name || "").toLowerCase();
+                    if (/eletr|inform|tecn|comput/.test(value)) return "fa-laptop";
+                    if (/moda|roup|vest|cal[cç]/.test(value)) return "fa-shirt";
+                    if (/casa|decor|m[oó]vel/.test(value)) return "fa-house";
+                    if (/beleza|cosm|perf/.test(value)) return "fa-wand-magic-sparkles";
+                    if (/esport|fitness/.test(value)) return "fa-dumbbell";
+                    if (/livro|papel|escrit/.test(value)) return "fa-book";
+                    if (/mercado|alimento|comida/.test(value)) return "fa-basket-shopping";
+                    return "fa-tag";
+                };
                 grid.innerHTML = categories.slice(0, 8).map((category) => `
                     <div class="col-6 col-md-3">
-                        <a class="card category-card h-100 text-decoration-none text-center p-3"
-                           href="/produtos?categoria=${Number(category.id)}">
-                            <i class="fa-solid fa-tag fa-2x text-primary mb-2"></i>
-                            <strong>${escapeHtml(category.nome)}</strong>
+                        <a class="category-tile" href="/produtos?categoria=${Number(category.id)}">
+                            <span class="category-icon"><i class="fa-solid ${categoryIcon(category.nome)}"></i></span>
+                            <span>${escapeHtml(category.nome)}</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square ms-auto small text-muted"></i>
                         </a>
                     </div>`).join("");
             }
