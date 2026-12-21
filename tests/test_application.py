@@ -249,3 +249,32 @@ def test_login_issues_jwt_with_string_subject_and_profile_can_be_loaded(app, cli
     )
     assert profile.status_code == 200
     assert profile.get_json()["data"]["email"] == "jwt-user@example.test"
+
+
+def test_deactivated_admin_session_is_rejected_and_cleared(app, client):
+    user_id = _create_user(app, "disabled-admin@example.test", is_admin=True)
+    with app.app_context():
+        usuario = Usuario.query.get(user_id)
+        usuario.ativo = False
+        db.session.commit()
+
+    with client.session_transaction() as browser_session:
+        browser_session["admin_user_id"] = user_id
+
+    response = client.get("/admin/dashboard")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/admin/login")
+    with client.session_transaction() as browser_session:
+        assert "admin_user_id" not in browser_session
+
+
+def test_regular_user_cannot_access_administrative_api(app, client):
+    user_id = _create_user(app, "api-customer@example.test", is_admin=False)
+    with app.app_context():
+        token = create_access_token(identity=str(user_id))
+
+    response = client.get(
+        "/api/admin/dashboard/stats",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
