@@ -37,6 +37,8 @@ class PedidoService:
             disponivel, mensagem = produto.verificar_disponibilidade(item.quantidade)
             if not disponivel:
                 return None, f"{produto.nome}: {mensagem}"
+            # O preço válido é sempre o vigente no servidor, nunca o enviado pelo navegador.
+            item.preco_unitario = produto.preco_final
             produtos[item.produto_id] = produto
 
         subtotal = sum((item.subtotal for item in itens_carrinho), Decimal("0.00"))
@@ -62,15 +64,21 @@ class PedidoService:
 
         cupom = None
         if cupom_codigo:
-            cupom = Cupom.query.filter_by(codigo=cupom_codigo.strip().upper()).with_for_update().first()
-            if cupom:
-                valido, _ = cupom.esta_valido(subtotal, usuario_id)
-                if valido:
-                    pedido.cupom_id = cupom.id
-                    pedido.cupom_codigo = cupom.codigo
-                    pedido.desconto = cupom.calcular_desconto(subtotal)
-                    if cupom.tipo == "frete_gratis":
-                        pedido.frete = Decimal("0.00")
+            cupom = (
+                Cupom.query.filter_by(codigo=cupom_codigo.strip().upper())
+                .with_for_update()
+                .first()
+            )
+            if not cupom:
+                return None, "Cupom não encontrado."
+            valido, mensagem = cupom.esta_valido(subtotal, usuario_id)
+            if not valido:
+                return None, mensagem
+            pedido.cupom_id = cupom.id
+            pedido.cupom_codigo = cupom.codigo
+            pedido.desconto = cupom.calcular_desconto(subtotal)
+            if cupom.tipo == "frete_gratis":
+                pedido.frete = Decimal("0.00")
 
         pedido.total = max(
             pedido.subtotal + pedido.frete - pedido.desconto,
