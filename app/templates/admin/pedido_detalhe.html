@@ -48,6 +48,26 @@
                     <p class="mb-0"><strong>Cliente:</strong> {{ pedido.usuario.nome if pedido.usuario else '—' }}</p>
                 </div>
             </div>
+            {% if pedido.metodo_pagamento == "asaas" and pedido.transacao_id and pedido.status_pagamento in ["pago", "confirmado", "estorno_parcial"] %}
+            <div class="card border-0 shadow-sm mt-3">
+                <div class="card-header bg-white fw-semibold">Estorno Asaas</div>
+                <div class="card-body">
+                    <form method="post" action="{{ url_for('admin.solicitar_estorno_admin', pedido_id=pedido.id) }}" onsubmit="return confirm('Confirma a solicitação de estorno?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-2">
+                            <label class="form-label" for="refundValue">Valor (vazio = estorno integral)</label>
+                            <input class="form-control" id="refundValue" name="valor" type="number" min="0.01" max="{{ pedido.total }}" step="0.01" placeholder="R$ {{ '%.2f'|format(pedido.total) }}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="refundReason">Motivo</label>
+                            <textarea class="form-control" id="refundReason" name="descricao" rows="2" minlength="3" maxlength="500" required></textarea>
+                        </div>
+                        <button class="btn btn-outline-danger w-100" type="submit"><i class="fa-solid fa-rotate-left me-1"></i>Solicitar estorno</button>
+                    </form>
+                    <p class="small text-muted mt-2 mb-0">A solicitação não significa devolução concluída. O status será atualizado pelo Webhook do Asaas.</p>
+                </div>
+            </div>
+            {% endif %}
             <div class="card border-0 shadow-sm mt-3">
                 <div class="card-header bg-white fw-semibold">Entrega</div>
                 <div class="card-body">
