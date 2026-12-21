@@ -45,10 +45,26 @@
         }
 
         setupEventListeners() {
+            const performSearch = (term) => {
+                const normalized = String(term || "").trim();
+                if (normalized) window.location.href = `/produtos?q=${encodeURIComponent(normalized)}`;
+            };
             document.getElementById("searchForm")?.addEventListener("submit", (event) => {
                 event.preventDefault();
-                const term = document.getElementById("searchInput")?.value.trim() || "";
-                if (term) window.location.href = `/produtos?q=${encodeURIComponent(term)}`;
+                performSearch(document.getElementById("searchInput")?.value);
+            });
+            document.getElementById("mobileSearchForm")?.addEventListener("submit", (event) => {
+                event.preventDefault();
+                performSearch(document.getElementById("mobileSearchInput")?.value);
+            });
+
+            document.getElementById("themeToggle")?.addEventListener("click", () => {
+                const root = document.documentElement;
+                const nextTheme = root.getAttribute("data-bs-theme") === "dark" ? "light" : "dark";
+                root.setAttribute("data-bs-theme", nextTheme);
+                try { localStorage.setItem("theme", nextTheme); } catch (_) { /* armazenamento opcional */ }
+                const icon = document.getElementById("themeIcon");
+                if (icon) icon.className = nextTheme === "dark" ? "fa-solid fa-sun" : "fa-solid fa-moon";
             });
 
             document.addEventListener("cartUpdated", (event) => {
