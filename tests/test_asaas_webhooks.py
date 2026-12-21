@@ -90,3 +90,20 @@ def test_refund_event_updates_previously_paid_order(app, client):
     with app.app_context():
         order = db.session.get(Pedido, order_id)
         assert order.status_pagamento == "estornado"
+
+
+
+def test_refund_in_progress_and_denied_events_are_tracked(app, client):
+    order_id = _order(app, status="confirmado", payment_status="estorno_solicitado")
+    app.config["ASAAS_WEBHOOK_TOKEN"] = "token-de-webhook-com-mais-de-32-caracteres"
+    progress = _send(client, app, "evt_refund_progress", "PAYMENT_REFUND_IN_PROGRESS", "REFUND_IN_PROGRESS")
+    assert progress.status_code == 200
+    with app.app_context():
+        order = db.session.get(Pedido, order_id)
+        assert order.status_pagamento == "estorno_em_processamento"
+
+    denied = _send(client, app, "evt_refund_denied", "PAYMENT_REFUND_DENIED", "RECEIVED")
+    assert denied.status_code == 200
+    with app.app_context():
+        order = db.session.get(Pedido, order_id)
+        assert order.status_pagamento == "pago"
