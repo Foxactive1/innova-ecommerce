@@ -1,86 +1,33 @@
 {% extends "base.html" %}
-
 {% block title %}Produtos - InNovaEcom{% endblock %}
-
 {% block extra_css %}
 <style>
-.product-card { transition: transform 0.3s; }
-.product-card:hover { transform: translateY(-5px); }
+.product-card { transition: transform .25s ease, box-shadow .25s ease; }
+.product-card:hover { transform: translateY(-4px); box-shadow: 0 .5rem 1.25rem rgba(0,0,0,.08); }
 </style>
 {% endblock %}
-
 {% block content %}
-<div class="container mt-4">
-    <h1 class="mb-4"><i class="fa-solid fa-store me-2"></i>Nossos Produtos</h1>
-    
-    <div class="row mb-4">
-        <div class="col-md-6">
+<div class="container py-4">
+    <h1 class="h2 mb-4"><i class="fa-solid fa-store me-2"></i>Nossos Produtos</h1>
+    <div class="row g-3 mb-4">
+        <div class="col-md-7">
             <div class="input-group">
-                <input type="text" class="form-control" placeholder="Buscar produtos..." id="searchInput">
-                <button class="btn btn-primary" id="searchBtn">
+                <input type="search" class="form-control" placeholder="Buscar produtos..." id="searchInput">
+                <button class="btn btn-primary" id="searchBtn" type="button" aria-label="Buscar">
                     <i class="fa-solid fa-search"></i>
                 </button>
             </div>
         </div>
-        <div class="col-md-6 text-end">
-            <select class="form-select" id="categoryFilter" style="max-width: 200px; display: inline-block;">
-                <option value="">Todas categorias</option>
+        <div class="col-md-5">
+            <select class="form-select" id="categoryFilter">
+                <option value="">Todas as categorias</option>
             </select>
         </div>
     </div>
-    
     <div class="row" id="productsContainer">
         <div class="col-12 text-center py-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Carregando...</span>
-            </div>
+            <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Carregando...</span></div>
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    if (!window.app) {
-        console.error('Aplicação não inicializada');
-        return;
-    }
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const categoriaId = urlParams.get('categoria') || '';
-    const searchTerm = urlParams.get('q') || '';
-
-    // Carregar categorias para o filtro
-    window.app.loadCategories().then(() => {
-        if (categoriaId) {
-            document.getElementById('categoryFilter').value = categoriaId;
-        }
-    });
-
-    // Carregar produtos iniciais
-    window.app.loadProducts(categoriaId, searchTerm);
-
-    // Eventos de filtro
-    document.getElementById('categoryFilter').addEventListener('change', (e) => {
-        window.app.loadProducts(e.target.value, document.getElementById('searchInput').value);
-    });
-
-    document.getElementById('searchBtn').addEventListener('click', () => {
-        window.app.loadProducts(
-            document.getElementById('categoryFilter').value,
-            document.getElementById('searchInput').value
-        );
-    });
-
-    document.getElementById('searchInput').addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-            window.app.loadProducts(
-                document.getElementById('categoryFilter').value,
-                e.target.value
-            );
-        }
-    });
-});
-</script>
 {% endblock %}
