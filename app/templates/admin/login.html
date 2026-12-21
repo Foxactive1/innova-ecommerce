@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Acesso Administrativo - InNovaEcom{% endblock %}
+{% block content %}
+<section class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+            <div class="card border-0 shadow">
+                <div class="card-header bg-dark text-white text-center py-4">
+                    <i class="fa-solid fa-shield-halved fa-2x mb-2"></i>
+                    <h1 class="h4 mb-1">Painel Administrativo</h1>
+                    <p class="small text-white-50 mb-0">Acesso restrito a administradores autorizados</p>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" action="{{ url_for('admin.login') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email administrativo</label>
+                            <input type="email" class="form-control" id="email" name="email"
+                                   autocomplete="username" required maxlength="120" autofocus>
+                        </div>
+                        <div class="mb-3">
+                            <label for="senha" class="form-label">Senha</label>
+                            <input type="password" class="form-control" id="senha" name="senha"
+                                   autocomplete="current-password" required>
+                        </div>
+                        <button type="submit" class="btn btn-dark w-100">
+                            <i class="fa-solid fa-right-to-bracket me-2"></i>Entrar no painel
+                        </button>
+                    </form>
+                </div>
+                <div class="card-footer bg-white text-center">
+                    <a href="/" class="small text-decoration-none">Voltar à loja</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
