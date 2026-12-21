@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Checkout indisponível - InNovaEcom{% endblock %}
+{% block content %}
+<section class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4 p-md-5 text-center">
+                    <i class="fa-solid fa-shield-halved fa-3x text-warning mb-3"></i>
+                    <h1 class="h3 mb-3">Finalização de compra temporariamente indisponível</h1>
+                    <p class="text-muted">
+                        O checkout e o processamento de pagamentos ainda não estão integrados de ponta a ponta.
+                        Nenhuma cobrança será iniciada nesta etapa.
+                    </p>
+                    <p class="small text-muted">
+                        Seu carrinho permanece salvo na sua conta. Volte quando a integração de pagamento estiver habilitada.
+                    </p>
+                    <a href="/carrinho" class="btn btn-outline-primary me-2">Voltar ao carrinho</a>
+                    <a href="/produtos" class="btn btn-primary">Continuar comprando</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

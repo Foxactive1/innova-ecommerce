@@ -51,3 +51,32 @@ def register_commands(app):
 
         db.session.commit()
         print("✅ Dados iniciais inseridos")
+
+    @app.cli.command("create-admin")
+    def create_admin():
+        """Cria ou promove uma conta administrativa de forma interativa."""
+        import click
+        from app.extensions import db
+        from app.models.usuario import Usuario
+        from app.utils.validators import validate_email, validate_password_strength
+
+        email = click.prompt("Email do administrador").strip().lower()
+        if not validate_email(email):
+            raise click.ClickException("Formato de email inválido.")
+
+        usuario = Usuario.query.filter_by(email=email).first()
+        nome = click.prompt("Nome do administrador", default=(usuario.nome if usuario else "Administrador"))
+        senha = click.prompt("Senha (mínimo 8 caracteres)", hide_input=True, confirmation_prompt=True)
+        senha_valida, mensagem = validate_password_strength(senha)
+        if not senha_valida:
+            raise click.ClickException(mensagem)
+
+        if usuario is None:
+            usuario = Usuario(nome=nome.strip(), email=email, email_verificado=True)
+            db.session.add(usuario)
+        usuario.admin = True
+        usuario.ativo = True
+        usuario.email_verificado = True
+        usuario.set_senha(senha)
+        db.session.commit()
+        click.echo("Conta administrativa criada/atualizada com sucesso.")

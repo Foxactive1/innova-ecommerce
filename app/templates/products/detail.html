@@ -192,9 +192,6 @@
                     <button class="btn btn-primary btn-lg" onclick="addToCart()">
                         <i class="fa-solid fa-cart-plus me-2"></i>Adicionar ao Carrinho
                     </button>
-                    <button class="btn btn-outline-primary" onclick="buyNow()">
-                        <i class="fa-solid fa-bolt me-2"></i>Comprar Agora
-                    </button>
                 </div>
                 {% else %}
                 <div class="alert alert-warning">
@@ -261,41 +258,14 @@ function addToCart() {
         return;
     }
     
-    // Usar o carrinho global ou fallback via API
-    if (window.cart && window.cart.addItem) {
-        const produto = {
-            id: productId,
-            nome: "{{ produto.nome|e if produto else '' }}",
-            preco: {{ produto.preco_final|float if produto else 0 }},
-            imagem_url: "{{ produto.imagem_principal if produto else '' }}"
-        };
-        window.cart.addItem(produto);
-    } else {
-        // Fallback: adicionar via API diretamente
-        fetch('/api/carrinho', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${Auth.getToken() || ''}`
-            },
-            body: JSON.stringify({ produto_id: productId, quantidade: quantity })
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.success) {
-                alert('Produto adicionado!');
-                if (window.app) window.app.loadCartCount();
-            } else {
-                alert('Erro: ' + data.message);
-            }
-        })
-        .catch(err => alert('Erro de conexão'));
+    if (!window.cart || typeof window.cart.addItem !== "function") {
+        alert("O carrinho ainda está sendo inicializado. Tente novamente.");
+        return;
     }
-}
 
-function buyNow() {
-    addToCart();
-    setTimeout(() => window.location.href = '/checkout', 500);
+    const maxQuantity = Number(document.getElementById("productQuantity").max) || 99;
+    const safeQuantity = Math.min(Math.max(quantity, 1), maxQuantity);
+    window.cart.addItem({ id: productId }, safeQuantity);
 }
 
 // Inicializar

@@ -1,191 +1,41 @@
 {% extends "base.html" %}
-
 {% block title %}Carrinho - InNovaEcom{% endblock %}
-
 {% block content %}
-<div class="container mt-4">
-    <h1 class="mb-4"><i class="fa-solid fa-shopping-cart me-2"></i>Meu Carrinho</h1>
-    
-    <div class="row">
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h2 mb-0"><i class="fa-solid fa-shopping-cart me-2"></i>Meu Carrinho</h1>
+        <a href="/produtos" class="btn btn-outline-primary">Continuar comprando</a>
+    </div>
+    <div class="row g-4">
         <div class="col-lg-8">
-            <div class="card">
-                <div class="card-body" id="cartItems">
-                    <div class="text-center py-5">
-                        <i class="fa-solid fa-cart-shopping fa-3x text-muted mb-3"></i>
-                        <p class="text-muted">Seu carrinho está vazio</p>
-                        <a href="/produtos" class="btn btn-primary">Continuar Comprando</a>
-                    </div>
-                </div>
-            </div>
+            <div class="card"><div class="card-body" id="cartItems">
+                <div class="text-center py-5 text-muted">Carregando carrinho...</div>
+            </div></div>
         </div>
-        
         <div class="col-lg-4">
             <div class="card">
-                <div class="card-header bg-light">
-                    <h5 class="mb-0">Resumo do Pedido</h5>
-                </div>
+                <div class="card-header"><h5 class="mb-0">Resumo do pedido</h5></div>
                 <div class="card-body">
                     <div class="d-flex justify-content-between mb-2">
-                        <span>Subtotal</span>
-                        <span id="subtotal">R$ 0,00</span>
+                        <span>Subtotal</span><strong id="subtotal">R$ 0,00</strong>
                     </div>
                     <div class="d-flex justify-content-between mb-2">
-                        <span>Frete</span>
-                        <span id="frete">R$ 0,00</span>
+                        <span>Frete</span><span id="frete" class="text-muted">Calculado na finalização</span>
                     </div>
                     <div class="d-flex justify-content-between mb-3">
-                        <span>Desconto</span>
-                        <span id="desconto">R$ 0,00</span>
+                        <span>Desconto</span><span id="desconto" class="text-muted">Aplicado no checkout</span>
                     </div>
                     <hr>
-                    <div class="d-flex justify-content-between fw-bold fs-5">
-                        <span>Total</span>
-                        <span id="total">R$ 0,00</span>
+                    <div class="d-flex justify-content-between fs-5">
+                        <strong>Total parcial</strong><strong id="total">R$ 0,00</strong>
                     </div>
-                    
-                    <div class="mt-4">
-                        <button class="btn btn-success w-100 btn-lg" id="checkoutBtn" disabled>
-                            <i class="fa-solid fa-lock me-2"></i>Finalizar Compra
-                        </button>
-                    </div>
-                    
-                    <div class="mt-3">
-                        <div class="input-group">
-                            <input type="text" class="form-control" placeholder="Código do cupom">
-                            <button class="btn btn-outline-primary">Aplicar</button>
-                        </div>
-                    </div>
+                    <p class="small text-muted mt-3">O valor final, o frete e eventuais descontos devem ser calculados e confirmados pelo servidor.</p>
+                    <button class="btn btn-success btn-lg w-100 mt-2" id="checkout-btn" disabled>
+                        <i class="fa-solid fa-lock me-2"></i>Finalizar Compra
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 </div>
-
-<script>
-async function loadCart() {
-    try {
-        const response = await fetch('/api/carrinho');
-        const data = await response.json();
-        
-        const container = document.getElementById('cartItems');
-        const checkoutBtn = document.getElementById('checkoutBtn');
-        
-        if (data.carrinho && data.carrinho.length > 0) {
-            let html = '';
-            let subtotal = 0;
-            
-            data.carrinho.forEach(item => {
-                const itemTotal = item.preco * item.quantidade;
-                subtotal += itemTotal;
-                
-                html += `
-                    <div class="cart-item border-bottom pb-3 mb-3">
-                        <div class="row align-items-center">
-                            <div class="col-3">
-                                <img src="https://picsum.photos/100/100?random=${item.id}" 
-                                     class="img-thumbnail" 
-                                     alt="${item.nome}">
-                            </div>
-                            <div class="col-5">
-                                <h6 class="mb-1">${item.nome}</h6>
-                                <small class="text-muted">SKU: ${item.sku || 'N/A'}</small>
-                            </div>
-                            <div class="col-4 text-end">
-                                <div class="d-flex align-items-center justify-content-end mb-2">
-                                    <button class="btn btn-sm btn-outline-secondary" 
-                                            onclick="updateQuantity(${item.id}, ${item.quantidade - 1})">
-                                        <i class="fa-solid fa-minus"></i>
-                                    </button>
-                                    <span class="mx-2">${item.quantidade}</span>
-                                    <button class="btn btn-sm btn-outline-secondary" 
-                                            onclick="updateQuantity(${item.id}, ${item.quantidade + 1})">
-                                        <i class="fa-solid fa-plus"></i>
-                                    </button>
-                                </div>
-                                <p class="mb-0 fw-bold">R$ ${itemTotal.toFixed(2).replace('.', ',')}</p>
-                                <button class="btn btn-sm btn-danger mt-1" 
-                                        onclick="removeItem(${item.id})">
-                                    <i class="fa-solid fa-trash"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            });
-            
-            container.innerHTML = html;
-            checkoutBtn.disabled = false;
-            
-            // Calcular valores
-            const frete = subtotal > 200 ? 0 : 15.00;
-            const desconto = 0;
-            const total = subtotal + frete - desconto;
-            
-            // Atualizar resumo
-            document.getElementById('subtotal').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
-            document.getElementById('frete').textContent = frete === 0 ? 'Grátis' : `R$ ${frete.toFixed(2).replace('.', ',')}`;
-            document.getElementById('desconto').textContent = `R$ ${desconto.toFixed(2).replace('.', ',')}`;
-            document.getElementById('total').textContent = `R$ ${total.toFixed(2).replace('.', ',')}`;
-            
-        } else {
-            container.innerHTML = `
-                <div class="text-center py-5">
-                    <i class="fa-solid fa-cart-shopping fa-3x text-muted mb-3"></i>
-                    <p class="text-muted">Seu carrinho está vazio</p>
-                    <a href="/produtos" class="btn btn-primary">Continuar Comprando</a>
-                </div>
-            `;
-            checkoutBtn.disabled = true;
-        }
-        
-    } catch (error) {
-        console.error('Erro ao carregar carrinho:', error);
-    }
-}
-
-async function updateQuantity(itemId, newQuantity) {
-    if (newQuantity < 1) {
-        removeItem(itemId);
-        return;
-    }
-    
-    try {
-        const response = await fetch(`/api/carrinho/${itemId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ quantidade: newQuantity })
-        });
-        
-        const data = await response.json();
-        if (data.success) {
-            loadCart();
-        }
-    } catch (error) {
-        console.error('Erro ao atualizar quantidade:', error);
-    }
-}
-
-async function removeItem(itemId) {
-    try {
-        const response = await fetch(`/api/carrinho/${itemId}`, {
-            method: 'DELETE'
-        });
-        
-        const data = await response.json();
-        if (data.success) {
-            loadCart();
-        }
-    } catch (error) {
-        console.error('Erro ao remover item:', error);
-    }
-}
-
-// Evento do botão de checkout
-document.getElementById('checkoutBtn').addEventListener('click', () => {
-    window.location.href = '/checkout';
-});
-
-// Carregar carrinho ao abrir página
-document.addEventListener('DOMContentLoaded', loadCart);
-</script>
 {% endblock %}

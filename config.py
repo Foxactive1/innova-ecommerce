@@ -26,12 +26,12 @@ class Config:
     # ==================== SEGURANÇA ====================
     SECRET_KEY = os.environ.get(
         'SECRET_KEY',
-        'innovaecom-secret-key-change-in-production-2025'
+        None
     )
     
     JWT_SECRET_KEY = os.environ.get(
         'JWT_SECRET_KEY',
-        'innovaecom-jwt-secret-key-change-in-production-2025'
+        None
     )
     
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(
@@ -84,7 +84,7 @@ class Config:
     
     UPLOAD_FOLDER = os.path.join(BASE_DIR, 'static', 'uploads')
     
-    ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'}
+    ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
     
     # Tamanhos de imagem
     IMAGE_SIZES = {

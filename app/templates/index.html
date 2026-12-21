@@ -1,84 +1,33 @@
 {% extends "base.html" %}
-
 {% block title %}Início - InNovaEcom{% endblock %}
-
 {% block extra_css %}
 <style>
-    /* Hero Section Styles */
-    .hero-gradient {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    }
-    
-    .hero-card {
-        backdrop-filter: blur(10px);
-        background: rgba(255, 255, 255, 0.95);
-    }
-    
-    /* Category Card Hover Effect */
-    .category-card {
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-    
-    .category-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
-    }
-    
-    /* Product Card Styles */
-    .product-card {
-        transition: all 0.3s ease;
-        border: 1px solid #e9ecef;
-    }
-    
-    .product-card:hover {
-        border-color: #0d6efd;
-        box-shadow: 0 5px 15px rgba(0,0,0,0.08);
-    }
-    
-    .badge-sale {
-        position: absolute;
-        top: 10px;
-        left: 10px;
-        z-index: 1;
-    }
-    
-    /* Promo Banner */
-    .promo-banner {
-        background: linear-gradient(90deg, #ff6b6b, #ff8e53);
-        animation: gradientShift 3s ease infinite alternate;
-    }
-    
-    @keyframes gradientShift {
-        0% { background-position: 0% 50%; }
-        100% { background-position: 100% 50%; }
-    }
+.hero-gradient { background: linear-gradient(135deg, #5268d8 0%, #70449b 100%); }
+.hero-panel { background: rgba(255,255,255,.96); color: #1f2937; }
+.category-card, .product-card { transition: transform .2s ease, box-shadow .2s ease; }
+.category-card:hover, .product-card:hover { transform: translateY(-4px); box-shadow: 0 .6rem 1.4rem rgba(0,0,0,.09); }
 </style>
 {% endblock %}
-
 {% block content %}
-<!-- Hero Section -->
 <section class="hero-gradient text-white py-5 mb-5">
     <div class="container">
-        <div class="row align-items-center">
+        <div class="row align-items-center g-4">
             <div class="col-lg-6">
-                <h1 class="display-4 fw-bold mb-3">Descubra Produtos Incríveis</h1>
-                <p class="lead mb-4">
-                    Encontre os melhores produtos com preços imperdíveis. 
-                    Qualidade garantida e entrega rápida para sua comodidade.
-                </p>
-                <div class="d-flex flex-wrap gap-3">
-                    <a href="#destaques" class="btn btn-light btn-lg px-4">
-                        <i class="fa-solid fa-bolt me-2"></i>Ver Destaques
-                    </a>
-                    <a href="#ofertas" class="btn btn-outline-light btn-lg px-4">
-                        <i class="fa-solid fa-tag me-2"></i>Ofertas Especiais
-                    </a>
-                </div>
+                <span class="badge bg-light text-primary mb-3">InNovaEcom</span>
+                <h1 class="display-4 fw-bold mb-3">Uma nova experiência para comprar online.</h1>
+                <p class="lead mb-4">Explore o catálogo, encontre o que precisa e acompanhe seu carrinho em um só lugar.</p>
+                <a href="/produtos" class="btn btn-light btn-lg px-4">
+                    <i class="fa-solid fa-store me-2"></i>Explorar produtos
+                </a>
             </div>
-            <div class="col-lg-6 mt-4 mt-lg-0">
-                <div class="hero-card rounded-4 p-4 shadow-lg">
+            <div class="col-lg-6">
+                <div class="hero-panel rounded-4 p-3 p-md-4 shadow-lg">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <strong>Produtos em destaque</strong>
+                        <a href="/produtos" class="small text-decoration-none">Ver catálogo</a>
+                    </div>
                     <div class="row g-3" id="heroProducts">
-                        <!-- Hero products loaded via JavaScript -->
+                        <div class="col-12 text-muted small">Carregando destaques...</div>
                     </div>
                 </div>
             </div>
@@ -86,252 +35,45 @@
     </div>
 </section>
 
-<!-- Categories Section -->
 <section class="container mb-5">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="h3 fw-bold">
-            <i class="fa-solid fa-tags me-2 text-primary"></i>Categorias Populares
-        </h2>
-        <a href="/categorias" class="btn btn-link text-decoration-none">
-            Ver Todas <i class="fa-solid fa-arrow-right ms-1"></i>
-        </a>
+        <h2 class="h3 fw-bold mb-0"><i class="fa-solid fa-tags me-2 text-primary"></i>Explore por categoria</h2>
+        <a href="/produtos" class="btn btn-link text-decoration-none">Ver catálogo <i class="fa-solid fa-arrow-right ms-1"></i></a>
     </div>
-    
     <div class="row g-3" id="categoriesGrid">
-        <!-- Categories loaded via JavaScript -->
+        <div class="col-12 text-muted">Carregando categorias...</div>
     </div>
 </section>
 
-<!-- Featured Products -->
 <section class="container mb-5" id="destaques">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="h3 fw-bold">
-            <i class="fa-solid fa-star me-2 text-warning"></i>Produtos em Destaque
-        </h2>
-        <div class="btn-group" role="group">
-            <button type="button" class="btn btn-outline-primary active" data-filter="all">
-                Todos
-            </button>
-            <button type="button" class="btn btn-outline-primary" data-filter="electronics">
-                Eletrônicos
-            </button>
-            <button type="button" class="btn btn-outline-primary" data-filter="fashion">
-                Moda
-            </button>
-            <button type="button" class="btn btn-outline-primary" data-filter="home">
-                Casa
-            </button>
-        </div>
+        <h2 class="h3 fw-bold mb-0"><i class="fa-solid fa-star me-2 text-warning"></i>Produtos em destaque</h2>
+        <a href="/produtos" class="btn btn-outline-primary">Ver todos</a>
     </div>
-    
     <div class="row g-4" id="featuredProducts">
-        <!-- Featured products loaded via JavaScript -->
-    </div>
-    
-    <div class="text-center mt-4">
-        <a href="/produtos" class="btn btn-primary px-4">
-            <i class="fa-solid fa-store me-2"></i>Ver Todos Produtos
-        </a>
+        <div class="col-12 text-muted">Carregando produtos...</div>
     </div>
 </section>
 
-<!-- Promotional Banner -->
-<section class="container mb-5" id="ofertas">
-    <div class="promo-banner rounded-4 p-5 text-white text-center">
-        <h3 class="display-5 fw-bold mb-3">
-            <i class="fa-solid fa-gift me-2"></i>Black Friday
-        </h3>
-        <p class="fs-5 mb-4">Até 70% OFF em produtos selecionados</p>
-        <div class="d-flex justify-content-center align-items-center mb-4">
-            <div class="countdown-box bg-dark text-white rounded-3 p-3 mx-2">
-                <div class="display-6 fw-bold" id="days">00</div>
-                <small>Dias</small>
-            </div>
-            <div class="countdown-box bg-dark text-white rounded-3 p-3 mx-2">
-                <div class="display-6 fw-bold" id="hours">00</div>
-                <small>Horas</small>
-            </div>
-            <div class="countdown-box bg-dark text-white rounded-3 p-3 mx-2">
-                <div class="display-6 fw-bold" id="minutes">00</div>
-                <small>Minutos</small>
-            </div>
-            <div class="countdown-box bg-dark text-white rounded-3 p-3 mx-2">
-                <div class="display-6 fw-bold" id="seconds">00</div>
-                <small>Segundos</small>
-            </div>
-        </div>
-        <a href="/black-friday" class="btn btn-light btn-lg px-4">
-            <i class="fa-solid fa-bolt me-2"></i>Aproveitar Ofertas
-        </a>
-    </div>
-</section>
-
-<!-- New Arrivals -->
-<section class="container mb-5">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="h3 fw-bold">
-            <i class="fa-solid fa-rocket me-2 text-success"></i>Novidades
-        </h2>
-        <div class="swiper-buttons">
-            <button class="btn btn-outline-secondary" id="prevNewArrivals">
-                <i class="fa-solid fa-chevron-left"></i>
-            </button>
-            <button class="btn btn-outline-secondary" id="nextNewArrivals">
-                <i class="fa-solid fa-chevron-right"></i>
-            </button>
-        </div>
-    </div>
-    
-    <div class="position-relative">
-        <div class="swiper-container" id="newArrivalsSwiper">
-            <div class="swiper-wrapper" id="newArrivals">
-                <!-- New arrivals loaded via JavaScript -->
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- Testimonials -->
-<section class="bg-light py-5 mb-5">
+<section class="bg-light py-5">
     <div class="container">
-        <h2 class="h3 fw-bold text-center mb-5">
-            <i class="fa-solid fa-comment-dots me-2 text-primary"></i>
-            O Que Nossos Clientes Dizem
-        </h2>
-        
-        <div class="row" id="testimonials">
-            <!-- Testimonials loaded via JavaScript -->
-        </div>
-    </div>
-</section>
-
-<!-- Newsletter -->
-<section class="container mb-5">
-    <div class="card border-0 shadow-lg">
-        <div class="card-body p-5 text-center">
-            <i class="fa-solid fa-envelope fa-3x text-primary mb-4"></i>
-            <h3 class="h4 fw-bold mb-3">Fique por Dentro das Novidades</h3>
-            <p class="text-muted mb-4">
-                Receba ofertas exclusivas e novidades diretamente no seu email
-            </p>
-            <form class="row g-2 justify-content-center" id="newsletterForm">
-                <div class="col-auto">
-                    <input type="email" class="form-control" placeholder="Seu melhor email" required>
-                </div>
-                <div class="col-auto">
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fa-solid fa-paper-plane me-2"></i>Inscrever
-                    </button>
-                </div>
-            </form>
-            <small class="text-muted mt-3 d-block">
-                Não compartilhamos seu email. Você pode cancelar a qualquer momento.
-            </small>
-        </div>
-    </div>
-</section>
-
-<!-- Trust Badges -->
-<section class="container mb-5">
-    <div class="row g-4 text-center">
-        <div class="col-md-3 col-6">
-            <div class="p-3">
-                <i class="fa-solid fa-truck fa-2x text-primary mb-3"></i>
-                <h6 class="fw-bold">Entrega Rápida</h6>
-                <small class="text-muted">Em todo o Brasil</small>
+        <div class="row g-4 text-center">
+            <div class="col-md-4">
+                <i class="fa-solid fa-layer-group fa-2x text-primary mb-3"></i>
+                <h3 class="h6 fw-bold">Catálogo organizado</h3>
+                <p class="small text-muted mb-0">Produtos e categorias em um só ambiente.</p>
             </div>
-        </div>
-        <div class="col-md-3 col-6">
-            <div class="p-3">
-                <i class="fa-solid fa-shield-alt fa-2x text-success mb-3"></i>
-                <h6 class="fw-bold">Compra Segura</h6>
-                <small class="text-muted">SSL & Criptografia</small>
+            <div class="col-md-4">
+                <i class="fa-solid fa-cart-shopping fa-2x text-primary mb-3"></i>
+                <h3 class="h6 fw-bold">Carrinho sincronizado</h3>
+                <p class="small text-muted mb-0">Itens vinculados à sua conta e persistidos no servidor.</p>
             </div>
-        </div>
-        <div class="col-md-3 col-6">
-            <div class="p-3">
-                <i class="fa-solid fa-credit-card fa-2x text-warning mb-3"></i>
-                <h6 class="fw-bold">Parcele</h6>
-                <small class="text-muted">Até 12x sem juros</small>
-            </div>
-        </div>
-        <div class="col-md-3 col-6">
-            <div class="p-3">
-                <i class="fa-solid fa-headset fa-2x text-info mb-3"></i>
-                <h6 class="fw-bold">Suporte 24/7</h6>
-                <small class="text-muted">Estamos aqui para ajudar</small>
+            <div class="col-md-4">
+                <i class="fa-solid fa-lock fa-2x text-primary mb-3"></i>
+                <h3 class="h6 fw-bold">Conta protegida</h3>
+                <p class="small text-muted mb-0">Acesso às operações da conta mediante autenticação.</p>
             </div>
         </div>
     </div>
 </section>
-{% endblock %}
-
-{% block extra_js %}
-<!-- Swiper JS -->
-<script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
-
-<script>
-    // Countdown Timer (mantenha apenas o essencial)
-    function updateCountdown() {
-        const targetDate = new Date('2025-11-29T00:00:00');
-        const now = new Date();
-        const diff = targetDate - now;
-        
-        if (diff > 0) {
-            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-            const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-            const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-            const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-            
-            document.getElementById('days')?.textContent = days.toString().padStart(2, '0');
-            document.getElementById('hours')?.textContent = hours.toString().padStart(2, '0');
-            document.getElementById('minutes')?.textContent = minutes.toString().padStart(2, '0');
-            document.getElementById('seconds')?.textContent = seconds.toString().padStart(2, '0');
-        }
-    }
-    
-    // Initialize quando o DOM estiver pronto
-    document.addEventListener('DOMContentLoaded', () => {
-        // Iniciar contador
-        updateCountdown();
-        setInterval(updateCountdown, 1000);
-        
-        // Configurar Swiper (se necessário)
-        if (document.getElementById('newArrivalsSwiper')) {
-            new Swiper('#newArrivalsSwiper', {
-                slidesPerView: 1,
-                spaceBetween: 10,
-                navigation: {
-                    nextEl: '#nextNewArrivals',
-                    prevEl: '#prevNewArrivals',
-                },
-                breakpoints: {
-                    576: { slidesPerView: 2 },
-                    768: { slidesPerView: 3 },
-                    992: { slidesPerView: 4 },
-                    1200: { slidesPerView: 5 }
-                }
-            });
-        }
-        
-        // Configurar newsletter
-        document.getElementById('newsletterForm')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const email = e.target.querySelector('input[type="email"]').value;
-            
-            try {
-                // Use a API do app
-                await app.apiRequest('/newsletter', {
-                    method: 'POST',
-                    body: JSON.stringify({ email })
-                });
-                app.showSuccess('Inscrição realizada com sucesso!');
-                e.target.reset();
-            } catch (error) {
-                app.showError('Erro ao realizar inscrição');
-            }
-        });
-    });
-</script>
 {% endblock %}

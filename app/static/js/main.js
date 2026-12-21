@@ -1,287 +1,323 @@
-// main.js - Aplicação principal InNovaEcom
-// =============================================================
-class InNovaEcomApp {
-    constructor() {
-        this.apiBase = '/api';
-        this.token = Auth.getToken();
-        this.user = Auth.getUser();
-        this.cart = null; // Será vinculado depois
-        this.init();
-    }
+// main.js - Interface principal do InNovaEcom.
+(() => {
+    "use strict";
 
-    init() {
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', () => this.onDomReady());
-        } else {
-            this.onDomReady();
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+
+    const safeImageUrl = (value) => {
+        if (!value) return "/static/favicon.ico";
+        try {
+            const url = new URL(value, window.location.origin);
+            if (url.protocol !== "https:" && url.protocol !== "http:") return "/static/favicon.ico";
+            return url.href;
+        } catch {
+            return "/static/favicon.ico";
         }
-    }
+    };
 
-    onDomReady() {
-        this.setupEventListeners();
-        this.loadCartCount();
-        this.checkAuth();
-        this.loadCategories();
-
-        // Se estiver na página de produtos, carregar automaticamente
-        if (document.getElementById('productsContainer')) {
-            const urlParams = new URLSearchParams(window.location.search);
-            this.loadProducts(urlParams.get('categoria') || '', urlParams.get('q') || '');
-        }
-    }
-
-    setupEventListeners() {
-        const searchForm = document.getElementById('searchForm');
-        if (searchForm) {
-            searchForm.addEventListener('submit', (e) => {
-                e.preventDefault();
-                const input = document.getElementById('searchInput');
-                if (input && input.value.trim()) {
-                    window.location.href = `/produtos?q=${encodeURIComponent(input.value.trim())}`;
-                }
-            });
-        }
-
-        document.addEventListener('cartUpdated', (e) => this.updateCartBadge(e.detail.count));
-
-        const cartModal = document.getElementById('cartModal');
-        if (cartModal) cartModal.addEventListener('show.bs.modal', () => this.loadCartModal());
-
-        // Filtros na página de produtos
-        const categoryFilter = document.getElementById('categoryFilter');
-        if (categoryFilter) {
-            categoryFilter.addEventListener('change', (e) => this.loadProducts(e.target.value));
-        }
-        const searchBtn = document.getElementById('searchBtn');
-        if (searchBtn) {
-            searchBtn.addEventListener('click', () => {
-                const cat = document.getElementById('categoryFilter')?.value || '';
-                const term = document.getElementById('searchInput')?.value || '';
-                this.loadProducts(cat, term);
-            });
-        }
-    }
-
-    // ==================== CARRINHO ====================
-    loadCartCount() {
-        const count = window.cart ? window.cart.getTotalItems() : 0;
-        this.updateCartBadge(count);
-    }
-
-    updateCartBadge(count) {
-        const badges = document.querySelectorAll('.cart-count, #cartBadge');
-        badges.forEach(el => {
-            el.textContent = count;
-            el.style.display = count > 0 ? 'inline-block' : 'none';
-        });
-    }
-
-    async loadCartModal() {
-        const container = document.getElementById('cartItemsContainer');
-        const totalEl = document.getElementById('cartTotal');
-        const countEl = document.getElementById('cartItemsCount');
-        const checkoutBtn = document.getElementById('checkoutBtn');
-        if (!container) return;
-
-        const cart = window.cart;
-        if (!cart) return;
-
-        const items = cart.cartItems;
-        const total = items.reduce((sum, i) => sum + (i.preco * i.quantity), 0);
-        const totalItens = cart.getTotalItems();
-
-        if (items.length === 0) {
-            container.innerHTML = `<div class="text-center py-5"><i class="fa-solid fa-cart-shopping fa-3x text-muted mb-3"></i><p class="text-muted">Carrinho vazio</p></div>`;
-            totalEl.textContent = 'R$ 0,00';
-            countEl.textContent = '0 itens';
-            if (checkoutBtn) checkoutBtn.disabled = true;
-            return;
-        }
-
-        let html = '';
-        items.forEach(item => {
-            const subtotal = item.preco * item.quantity;
-            html += `
-                <div class="d-flex align-items-center mb-3">
-                    <img src="${item.imagem_url || 'https://picsum.photos/60/60?random=' + item.id}" class="rounded me-3" width="60" alt="${item.nome}">
-                    <div class="flex-grow-1">
-                        <h6 class="mb-0">${item.nome}</h6>
-                        <small class="text-muted">Qtd: ${item.quantity}</small>
-                    </div>
-                    <div class="text-end">
-                        <p class="mb-0 fw-bold">R$ ${subtotal.toFixed(2).replace('.', ',')}</p>
-                        <button class="btn btn-sm btn-danger" onclick="window.cart.removeItem('${item.id}')"><i class="fa-solid fa-trash"></i></button>
-                    </div>
-                </div>`;
-        });
-        container.innerHTML = html;
-        totalEl.textContent = `R$ ${total.toFixed(2).replace('.', ',')}`;
-        countEl.textContent = `${totalItens} itens`;
-        if (checkoutBtn) checkoutBtn.disabled = false;
-    }
-
-    // ==================== AUTENTICAÇÃO ====================
-    async checkAuth() {
-        if (Auth.isAuthenticated()) {
-            try {
-                const data = await Auth.authFetch(`${this.apiBase}/usuario/perfil`);
-                this.user = data.data;
-                Auth.setUser(data.data);
-                this.updateAuthUI(data.data);
-            } catch {
-                Auth.logout();
-                this.updateAuthUI(null);
+    class InNovaEcomApp {
+        constructor() {
+            this.apiBase = "/api";
+            this.token = Auth.getToken();
+            this.user = Auth.getUser();
+            this.cart = null;
+            if (document.readyState === "loading") {
+                document.addEventListener("DOMContentLoaded", () => this.onDomReady(), { once: true });
+            } else {
+                this.onDomReady();
             }
-        } else {
-            this.updateAuthUI(null);
         }
-    }
 
-    updateAuthUI(user) {
-        const accountDropdown = document.getElementById('accountDropdown');
-        if (!accountDropdown) return;
-        if (user) {
-            const primeiroNome = user.nome ? user.nome.split(' ')[0] : 'Usuário';
-            accountDropdown.innerHTML = `
-                <li><h6 class="dropdown-header">Olá, ${primeiroNome}</h6></li>
-                <li><a class="dropdown-item" href="/minha-conta"><i class="fa-solid fa-user-gear me-2"></i>Minha Conta</a></li>
-                <li><a class="dropdown-item" href="/meus-pedidos"><i class="fa-solid fa-receipt me-2"></i>Meus Pedidos</a></li>
-                <li><a class="dropdown-item" href="/enderecos"><i class="fa-solid fa-location-dot me-2"></i>Endereços</a></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item text-danger" href="#" onclick="Auth.logout()"><i class="fa-solid fa-right-from-bracket me-2"></i>Sair</a></li>`;
-        } else {
-            accountDropdown.innerHTML = `
-                <li><a class="dropdown-item" href="/login"><i class="fa-solid fa-right-to-bracket me-2"></i>Entrar</a></li>
-                <li><a class="dropdown-item" href="/cadastro"><i class="fa-solid fa-user-plus me-2"></i>Criar Conta</a></li>`;
+        onDomReady() {
+            this.setupEventListeners();
+            this.checkAuth();
+            this.loadCategories();
+
+            if (document.getElementById("productsContainer")) {
+                const params = new URLSearchParams(window.location.search);
+                this.loadProducts(params.get("categoria") || "", params.get("q") || "");
+            }
+            if (document.getElementById("featuredProducts") || document.getElementById("heroProducts")) {
+                this.loadFeaturedProducts();
+            }
         }
-    }
 
-    async login(email, senha) {
-    try {
-        const result = await Auth.login(email, senha);
-        this.token = result.access_token;
-        this.user = result.usuario;
-        this.updateAuthUI(this.user);
-        this.showToast('Login realizado!', 'success');
-        setTimeout(() => window.location.href = '/', 1000);
-        return true;
-    } catch (error) {
-        this.showToast(error.message, 'error');
-        return false;
-    }
-}
+        setupEventListeners() {
+            const performSearch = (term) => {
+                const normalized = String(term || "").trim();
+                if (normalized) window.location.href = `/produtos?q=${encodeURIComponent(normalized)}`;
+            };
+            document.getElementById("searchForm")?.addEventListener("submit", (event) => {
+                event.preventDefault();
+                performSearch(document.getElementById("searchInput")?.value);
+            });
+            document.getElementById("mobileSearchForm")?.addEventListener("submit", (event) => {
+                event.preventDefault();
+                performSearch(document.getElementById("mobileSearchInput")?.value);
+            });
 
-    async register(nome, email, senha) {
-        try {
-            await Auth.register(nome, email, senha);
-            this.showToast('Cadastro realizado! Faça login.', 'success');
-            setTimeout(() => window.location.href = '/login', 2000);
-            return true;
-        } catch (error) {
-            this.showToast(error.message, 'error');
-            return false;
-        }
-    }
+            document.getElementById("themeToggle")?.addEventListener("click", () => {
+                const root = document.documentElement;
+                const nextTheme = root.getAttribute("data-bs-theme") === "dark" ? "light" : "dark";
+                root.setAttribute("data-bs-theme", nextTheme);
+                try { localStorage.setItem("theme", nextTheme); } catch (_) { /* armazenamento opcional */ }
+                const icon = document.getElementById("themeIcon");
+                if (icon) icon.className = nextTheme === "dark" ? "fa-solid fa-sun" : "fa-solid fa-moon";
+            });
 
-    // ==================== CATEGORIAS ====================
-    async loadCategories() {
-        try {
-            const response = await fetch(`${this.apiBase}/categorias/`);
-            const data = await response.json();
-            if (data.success) this.updateCategoriesUI(data.data);
-        } catch (error) {
-            console.error('Erro ao carregar categorias:', error);
-        }
-    }
+            document.addEventListener("cartUpdated", (event) => {
+                this.updateCartBadge(event.detail?.count || 0);
+            });
 
-    updateCategoriesUI(categories) {
-        const dropdown = document.getElementById('categoriesDropdown');
-        if (dropdown) {
-            dropdown.innerHTML = categories.slice(0, 8).map(c => `<li><a class="dropdown-item" href="/produtos?categoria=${c.id}">${c.nome}</a></li>`).join('');
-        }
-        const footer = document.getElementById('footerCategories');
-        if (footer) {
-            footer.innerHTML = categories.slice(0, 5).map(c => `<li class="mb-2"><a href="/produtos?categoria=${c.id}" class="text-light text-decoration-none">${c.nome}</a></li>`).join('');
-        }
-        const filterSelect = document.getElementById('categoryFilter');
-        if (filterSelect) {
-            let options = '<option value="">Todas categorias</option>';
-            categories.forEach(c => options += `<option value="${c.id}">${c.nome}</option>`);
-            filterSelect.innerHTML = options;
-            // Manter seleção via URL
-            const urlParams = new URLSearchParams(window.location.search);
-            const catId = urlParams.get('categoria');
-            if (catId) filterSelect.value = catId;
-        }
-    }
+            document.getElementById("cartModal")?.addEventListener("show.bs.modal", () => {
+                window.cart?.updateCartDisplay();
+            });
 
-    // ==================== PRODUTOS ====================
-    async loadProducts(categoriaId = '', termo = '') {
-        const container = document.getElementById('productsContainer');
-        if (!container) return;
-        container.innerHTML = `<div class="col-12 text-center py-5"><div class="spinner-border text-primary"></div></div>`;
+            document.getElementById("categoryFilter")?.addEventListener("change", (event) => {
+                const term = document.getElementById("searchInput")?.value || "";
+                this.loadProducts(event.target.value, term);
+            });
 
-        let url = `${this.apiBase}/produtos/`;
-        const params = new URLSearchParams();
-        if (categoriaId) params.append('categoria', categoriaId);
-        if (termo) params.append('q', termo);
-        if (params.toString()) url += '?' + params.toString();
+            document.getElementById("searchBtn")?.addEventListener("click", () => {
+                this.loadProducts(
+                    document.getElementById("categoryFilter")?.value || "",
+                    document.getElementById("searchInput")?.value || ""
+                );
+            });
 
-        try {
-            const response = await fetch(url);
-            const data = await response.json();
-            let produtos = data.success ? (data.data?.produtos || []) : (data.produtos || []);
-            this.renderProducts(produtos);
-        } catch (error) {
-            container.innerHTML = `<div class="col-12 text-center py-5 text-danger">Erro ao carregar produtos</div>`;
-        }
-    }
-
-    renderProducts(produtos) {
-        const container = document.getElementById('productsContainer');
-        if (!container) return;
-        if (!produtos.length) {
-            container.innerHTML = `<div class="col-12 text-center py-5"><i class="fa-solid fa-box-open fa-3x text-muted mb-3"></i><p class="text-muted">Nenhum produto encontrado</p></div>`;
-            return;
-        }
-        let html = '';
-        produtos.forEach(p => {
-            const preco = parseFloat(p.preco_final || p.preco).toFixed(2).replace('.', ',');
-            const imagem = p.imagem_principal || p.imagem_url || `https://picsum.photos/300/200?random=${p.id}`;
-            html += `
-                <div class="col-md-3 col-6 mb-4">
-                    <div class="card product-card h-100">
-                        <img src="${imagem}" class="card-img-top" alt="${p.nome}">
-                        <div class="card-body">
-                            <h6 class="card-title">${p.nome}</h6>
-                            <p class="card-text text-muted small">${p.descricao_curta || ''}</p>
-                            <p class="fw-bold text-primary">R$ ${preco}</p>
-                            <button class="btn btn-sm btn-outline-primary w-100 add-to-cart" data-id="${p.id}" data-nome="${p.nome}" data-preco="${p.preco_final || p.preco}" data-imagem="${imagem}">
-                                <i class="fa-solid fa-cart-plus me-1"></i> Adicionar
-                            </button>
-                            <a href="/produtos/${p.id}" class="btn btn-sm btn-primary w-100 mt-2">Ver Detalhes</a>
-                        </div>
-                    </div>
-                </div>`;
-        });
-        container.innerHTML = html;
-        document.querySelectorAll('.add-to-cart').forEach(btn => {
-            btn.addEventListener('click', () => {
-                if (window.cart) {
-                    window.cart.addItem({
-                        id: btn.dataset.id,
-                        nome: btn.dataset.nome,
-                        preco: parseFloat(btn.dataset.preco),
-                        imagem_url: btn.dataset.imagem
-                    });
+            document.getElementById("searchInput")?.addEventListener("keydown", (event) => {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    this.loadProducts(
+                        document.getElementById("categoryFilter")?.value || "",
+                        event.target.value
+                    );
                 }
             });
-        });
+
+            document.addEventListener("click", (event) => {
+                const addButton = event.target.closest("[data-product-id]");
+                if (!addButton || !addButton.classList.contains("add-to-cart")) return;
+                event.preventDefault();
+                window.cart?.addItem({ id: addButton.dataset.productId });
+            });
+        }
+
+        updateCartBadge(count) {
+            document.querySelectorAll(".cart-count, #cartBadge").forEach((badge) => {
+                badge.textContent = String(count);
+                badge.style.display = count > 0 ? "inline-block" : "none";
+            });
+        }
+
+        async checkAuth() {
+            if (!Auth.isAuthenticated()) {
+                this.updateAuthUI(null);
+                return;
+            }
+
+            try {
+                const response = await Auth.authFetch(`${this.apiBase}/usuario/perfil`);
+                if (!response.success) throw new Error(response.message || "Sessão inválida");
+                this.user = response.data;
+                Auth.setUser(response.data);
+                this.updateAuthUI(response.data);
+            } catch (error) {
+                this.updateAuthUI(null);
+                console.warn("Não foi possível validar a sessão:", error.message);
+            }
+        }
+
+        updateAuthUI(user) {
+            const dropdown = document.getElementById("accountDropdown");
+            if (!dropdown) return;
+
+            if (user) {
+                const firstName = escapeHtml(user.nome?.split(" ")[0] || "Usuário");
+                dropdown.innerHTML = `
+                    <li><h6 class="dropdown-header">Olá, ${firstName}</h6></li>
+                    <li><a class="dropdown-item" href="/minha-conta">Minha Conta</a></li>
+                    <li><a class="dropdown-item" href="/meus-pedidos">Meus Pedidos</a></li>
+                    <li><a class="dropdown-item" href="/enderecos">Endereços</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><button type="button" class="dropdown-item text-danger" id="logoutButton">Sair</button></li>`;
+                dropdown.querySelector("#logoutButton")?.addEventListener("click", () => Auth.logout());
+            } else {
+                dropdown.innerHTML = `
+                    <li><a class="dropdown-item" href="/login">Entrar</a></li>
+                    <li><a class="dropdown-item" href="/cadastro">Criar Conta</a></li>`;
+            }
+        }
+
+        async login(email, senha) {
+            try {
+                const result = await Auth.login(email, senha);
+                this.token = result.access_token;
+                this.user = result.usuario;
+                this.updateAuthUI(this.user);
+                this.showToast("Login realizado com sucesso.", "success");
+                window.location.href = "/";
+                return true;
+            } catch (error) {
+                this.showToast(error.message, "error");
+                return false;
+            }
+        }
+
+        async register(nome, email, senha) {
+            try {
+                await Auth.register(nome, email, senha);
+                this.showToast("Cadastro realizado. Faça login.", "success");
+                window.location.href = "/login";
+                return true;
+            } catch (error) {
+                this.showToast(error.message, "error");
+                return false;
+            }
+        }
+
+        async loadCategories() {
+            try {
+                const response = await fetch(`${this.apiBase}/categorias/`);
+                if (!response.ok) throw new Error("Falha ao carregar categorias.");
+                const payload = await response.json();
+                const categories = Array.isArray(payload.data) ? payload.data : [];
+                this.updateCategoriesUI(categories);
+            } catch (error) {
+                console.error("Erro ao carregar categorias:", error);
+            }
+        }
+
+        updateCategoriesUI(categories) {
+            const links = categories.slice(0, 8).map((category) =>
+                `<li><a class="dropdown-item" href="/produtos?categoria=${Number(category.id)}">${escapeHtml(category.nome)}</a></li>`
+            ).join("");
+            const dropdown = document.getElementById("categoriesDropdown");
+            if (dropdown) dropdown.innerHTML = links || '<li class="dropdown-item text-muted">Sem categorias</li>';
+
+            const footer = document.getElementById("footerCategories");
+            if (footer) {
+                footer.innerHTML = categories.slice(0, 5).map((category) =>
+                    `<li class="mb-2"><a class="text-light text-decoration-none" href="/produtos?categoria=${Number(category.id)}">${escapeHtml(category.nome)}</a></li>`
+                ).join("");
+            }
+
+            const select = document.getElementById("categoryFilter");
+            if (select) {
+                select.innerHTML = '<option value="">Todas as categorias</option>' +
+                    categories.map((category) =>
+                        `<option value="${Number(category.id)}">${escapeHtml(category.nome)}</option>`
+                    ).join("");
+                const categoryId = new URLSearchParams(window.location.search).get("categoria");
+                if (categoryId) select.value = categoryId;
+            }
+
+            const grid = document.getElementById("categoriesGrid");
+            if (grid) {
+                grid.innerHTML = categories.slice(0, 8).map((category) => `
+                    <div class="col-6 col-md-3">
+                        <a class="card category-card h-100 text-decoration-none text-center p-3"
+                           href="/produtos?categoria=${Number(category.id)}">
+                            <i class="fa-solid fa-tag fa-2x text-primary mb-2"></i>
+                            <strong>${escapeHtml(category.nome)}</strong>
+                        </a>
+                    </div>`).join("");
+            }
+        }
+
+        async loadProducts(categoryId = "", term = "") {
+            const container = document.getElementById("productsContainer");
+            if (!container) return;
+
+            container.innerHTML = '<div class="col-12 text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>';
+            const params = new URLSearchParams();
+            if (categoryId) params.set("categoria", categoryId);
+            if (term) params.set("q", term);
+
+            try {
+                const response = await fetch(`${this.apiBase}/produtos/?${params.toString()}`);
+                if (!response.ok) throw new Error("Falha ao carregar produtos.");
+                const payload = await response.json();
+                const products = payload.data?.produtos || [];
+                this.renderProducts(products, "productsContainer");
+            } catch (error) {
+                container.textContent = "Não foi possível carregar os produtos. Tente novamente.";
+                console.error(error);
+            }
+        }
+
+        async loadFeaturedProducts() {
+            try {
+                const response = await fetch(`${this.apiBase}/produtos/destaques?limite=10`);
+                if (!response.ok) throw new Error("Falha ao carregar destaques.");
+                const payload = await response.json();
+                const products = Array.isArray(payload.data) ? payload.data : [];
+                this.renderProducts(products.slice(0, 8), "featuredProducts");
+                this.renderProducts(products.slice(0, 2), "heroProducts", "col-6");
+            } catch (error) {
+                console.error("Erro ao carregar destaques:", error);
+            }
+        }
+
+        renderProducts(products, containerId, columnClass = "col-md-3 col-6 mb-4") {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            if (!products.length) {
+                container.innerHTML = '<div class="col-12 text-center py-4 text-muted">Nenhum produto disponível no momento.</div>';
+                return;
+            }
+
+            container.innerHTML = products.map((product) => {
+                const productId = Number(product.id);
+                const name = escapeHtml(product.nome || "Produto");
+                const image = escapeHtml(safeImageUrl(product.imagem_principal || product.imagem_url));
+                const description = escapeHtml(product.descricao_curta || "");
+                const price = Number(product.preco_final ?? product.preco ?? 0);
+                const formattedPrice = new Intl.NumberFormat("pt-BR", {
+                    style: "currency", currency: "BRL"
+                }).format(price);
+
+                return `
+                    <div class="${columnClass}">
+                        <article class="card product-card h-100">
+                            <img src="${image}" class="card-img-top" alt="${name}"
+                                 loading="lazy" style="height: 190px; object-fit: contain;">
+                            <div class="card-body d-flex flex-column">
+                                <h6 class="card-title">${name}</h6>
+                                <p class="card-text text-muted small">${description}</p>
+                                <strong class="text-primary mb-3">${formattedPrice}</strong>
+                                <button type="button" class="btn btn-outline-primary w-100 mt-auto add-to-cart"
+                                        data-product-id="${productId}">
+                                    <i class="fa-solid fa-cart-plus me-1"></i> Adicionar
+                                </button>
+                                <a href="/produtos/${productId}" class="btn btn-primary w-100 mt-2">Ver detalhes</a>
+                            </div>
+                        </article>
+                    </div>`;
+            }).join("");
+        }
+
+        showToast(message, type = "info") {
+            // Substituir alert() por uma notificação simples e acessível.
+            let region = document.getElementById("appNotifications");
+            if (!region) {
+                region = document.createElement("div");
+                region.id = "appNotifications";
+                region.className = "toast-container";
+                region.setAttribute("aria-live", "polite");
+                document.body.appendChild(region);
+            }
+            const alert = document.createElement("div");
+            const styles = { success: "success", error: "danger", danger: "danger", warning: "warning", info: "info" };
+            alert.className = `alert alert-${styles[type] || "info"} shadow-sm`;
+            alert.textContent = message;
+            region.appendChild(alert);
+            window.setTimeout(() => alert.remove(), 4000);
+        }
     }
 
-    showToast(message, type = 'info') {
-        alert(message); // Simplificado
-    }
-}
-
-window.app = new InNovaEcomApp();
+    window.app = new InNovaEcomApp();
+})();

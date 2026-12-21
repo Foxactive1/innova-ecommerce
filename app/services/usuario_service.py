@@ -26,10 +26,15 @@ class UsuarioService:
         
         if 'data_nascimento' in dados:
             from datetime import datetime
-            try:
-                usuario.data_nascimento = datetime.strptime(dados['data_nascimento'], '%Y-%m-%d').date()
-            except ValueError:
-                return None, "Data de nascimento inválida (formato YYYY-MM-DD)"
+            if not dados['data_nascimento']:
+                usuario.data_nascimento = None
+            else:
+                try:
+                    usuario.data_nascimento = datetime.strptime(
+                        dados['data_nascimento'], '%Y-%m-%d'
+                    ).date()
+                except (TypeError, ValueError):
+                    return None, "Data de nascimento inválida (formato YYYY-MM-DD)"
         
         db.session.commit()
         return usuario, None

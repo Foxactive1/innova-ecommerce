@@ -6,123 +6,68 @@
     <meta name="description" content="InNovaEcom - E-commerce moderno e intuitivo">
     <meta name="keywords" content="ecommerce, compras, produtos, tecnologia, moda">
     <meta name="author" content="InNovaIdeia">
-    
-    <!-- Security Headers -->
-    <meta http-equiv="Content-Security-Policy" 
-          content="default-src 'self'; 
-                  script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://checkout.stripe.com; 
-                  style-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'unsafe-inline'; 
-                  img-src 'self' data: https:; 
-                  font-src 'self' https://cdnjs.cloudflare.com; 
-                  connect-src 'self' http://localhost:5000 https://api.stripe.com; 
-                  frame-src https://js.stripe.com;">
-    
     <title>{% block title %}InNovaEcom{% endblock %}</title>
-    
-    <!-- Favicon -->
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
-    
-    <!-- Bootstrap 5.3 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    
-    <!-- Font Awesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
-    
-    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-    
-    <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     {% block extra_css %}{% endblock %}
-    
-    <!-- Theme Configuration -->
     <script>
-        // Load theme from localStorage or default to light
-        document.documentElement.setAttribute('data-bs-theme', 
-            localStorage.getItem('theme') || 'light');
+        try {
+            document.documentElement.setAttribute(
+                "data-bs-theme",
+                localStorage.getItem("theme") || "light"
+            );
+        } catch (_) {
+            document.documentElement.setAttribute("data-bs-theme", "light");
+        }
     </script>
 </head>
 <body class="d-flex flex-column min-vh-100">
-    
-    <!-- Navigation Bar -->
     <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm sticky-top">
         <div class="container">
-            <!-- Logo -->
             <a class="navbar-brand fw-bold fs-3 text-primary" href="{{ url_for('web.index') }}">
-                <i class="fa-solid fa-bag-shopping me-2"></i>
-                InNova<span class="text-dark">Ecom</span>
+                <i class="fa-solid fa-bag-shopping me-2"></i>InNova<span class="text-dark">Ecom</span>
             </a>
-            
-            <!-- Mobile Toggle -->
-            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Abrir navegação">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            
-            <!-- Navbar Content -->
             <div class="collapse navbar-collapse" id="navbarContent">
-                <!-- Search Bar (Desktop) -->
                 <form class="d-none d-lg-flex mx-auto" style="max-width: 500px;" id="searchForm">
                     <div class="input-group">
-                        <input type="search" class="form-control border-end-0" 
-                               placeholder="Buscar produtos..." id="searchInput">
-                        <button type="submit" class="btn btn-outline-primary border-start-0">
+                        <input type="search" class="form-control border-end-0" placeholder="Buscar produtos..." id="searchInput">
+                        <button type="submit" class="btn btn-outline-primary border-start-0" aria-label="Buscar">
                             <i class="fa fa-search"></i>
                         </button>
                     </div>
                 </form>
-                
-                <!-- Right Side Menu -->
                 <div class="navbar-nav ms-auto align-items-center gap-3">
-                    <!-- Categories Dropdown -->
                     <div class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
                             <i class="fa-solid fa-layer-group me-1"></i> Categorias
                         </a>
-                        <ul class="dropdown-menu" id="categoriesDropdown">
-                            <!-- Loaded via JavaScript -->
-                        </ul>
+                        <ul class="dropdown-menu" id="categoriesDropdown"></ul>
                     </div>
-                    
-                    <!-- User Account -->
                     <div class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" id="userMenu">
                             <i class="fa-regular fa-user me-1"></i> Conta
                         </a>
                         <ul class="dropdown-menu" id="accountDropdown">
-                            {% if current_user and current_user.is_authenticated %}
-                                <li><h6 class="dropdown-header">Olá, {{ current_user.nome }}</h6></li>
-                                <li><a class="dropdown-item" href="/minha-conta">
-                                    <i class="fa-solid fa-user-gear me-2"></i>Minha Conta</a></li>
-                                <li><a class="dropdown-item" href="/meus-pedidos">
-                                    <i class="fa-solid fa-receipt me-2"></i>Meus Pedidos</a></li>
-                                <li><a class="dropdown-item" href="/enderecos">
-                                    <i class="fa-solid fa-location-dot me-2"></i>Endereços</a></li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item text-danger" href="/logout">
-                                    <i class="fa-solid fa-right-from-bracket me-2"></i>Sair</a></li>
-                            {% else %}
-                                <li><a class="dropdown-item" href="/login">
-                                    <i class="fa-solid fa-right-to-bracket me-2"></i>Entrar</a></li>
-                                <li><a class="dropdown-item" href="/cadastro">
-                                    <i class="fa-solid fa-user-plus me-2"></i>Criar Conta</a></li>
-                            {% endif %}
+                            <li><a class="dropdown-item" href="/login">Entrar</a></li>
+                            <li><a class="dropdown-item" href="/cadastro">Criar Conta</a></li>
                         </ul>
                     </div>
-                    
-                    <!-- Cart -->
                     <div class="nav-item">
-                        <a class="nav-link position-relative" href="#" data-bs-toggle="modal" data-bs-target="#cartModal">
+                        <a class="nav-link position-relative" href="/carrinho" aria-label="Abrir carrinho">
                             <i class="fa-solid fa-shopping-cart"></i>
-                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" 
-                                  id="cartBadge">0</span>
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="cartBadge">0</span>
                         </a>
                     </div>
-                    
-                    <!-- Theme Toggle -->
                     <div class="nav-item">
-                        <button class="btn btn-link nav-link" id="themeToggle">
+                        <button class="btn btn-link nav-link" id="themeToggle" type="button" aria-label="Alternar tema">
                             <i class="fa-solid fa-moon" id="themeIcon"></i>
                         </button>
                     </div>
@@ -130,20 +75,18 @@
             </div>
         </div>
     </nav>
-    
-    <!-- Mobile Search (Hidden on Desktop) -->
+
     <div class="container d-lg-none mt-3">
         <form id="mobileSearchForm">
             <div class="input-group">
-                <input type="search" class="form-control" placeholder="Buscar produtos...">
-                <button type="submit" class="btn btn-primary">
+                <input type="search" class="form-control" placeholder="Buscar produtos..." id="mobileSearchInput">
+                <button type="submit" class="btn btn-primary" aria-label="Buscar">
                     <i class="fa fa-search"></i>
                 </button>
             </div>
         </form>
     </div>
-    
-    <!-- Main Content -->
+
     <main class="flex-grow-1">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
@@ -151,38 +94,27 @@
                     {% for category, message in messages %}
                         <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
                             {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
                         </div>
                     {% endfor %}
                 </div>
             {% endif %}
         {% endwith %}
-        
         {% block content %}{% endblock %}
     </main>
-    
-    <!-- Footer -->
+
     <footer class="bg-dark text-white mt-5">
         <div class="container py-5">
             <div class="row">
-                <!-- Company Info -->
                 <div class="col-lg-4 mb-4">
-                    <h4 class="fw-bold mb-3">
-                        <i class="fa-solid fa-bag-shopping me-2"></i>InNovaEcom
-                    </h4>
-                    <p class="text-light">
-                        Sua loja online confiável com os melhores produtos 
-                        e preços competitivos. Qualidade garantida!
-                    </p>
+                    <h4 class="fw-bold mb-3"><i class="fa-solid fa-bag-shopping me-2"></i>InNovaEcom</h4>
+                    <p class="text-light">Uma experiência de compras simples, transparente e segura.</p>
                     <div class="d-flex gap-3 mt-4">
-                        <a href="#" class="text-white"><i class="fab fa-facebook fa-lg"></i></a>
-                        <a href="#" class="text-white"><i class="fab fa-instagram fa-lg"></i></a>
-                        <a href="#" class="text-white"><i class="fab fa-twitter fa-lg"></i></a>
-                        <a href="#" class="text-white"><i class="fab fa-linkedin fa-lg"></i></a>
+                        <a href="#" class="text-white" aria-label="Facebook"><i class="fab fa-facebook fa-lg"></i></a>
+                        <a href="#" class="text-white" aria-label="Instagram"><i class="fab fa-instagram fa-lg"></i></a>
+                        <a href="#" class="text-white" aria-label="LinkedIn"><i class="fab fa-linkedin fa-lg"></i></a>
                     </div>
                 </div>
-                
-                <!-- Quick Links -->
                 <div class="col-lg-2 col-md-4 mb-4">
                     <h5 class="fw-bold mb-3">Links Rápidos</h5>
                     <ul class="list-unstyled">
@@ -193,77 +125,44 @@
                         <li><a href="/termos" class="text-light text-decoration-none">Termos de Uso</a></li>
                     </ul>
                 </div>
-                
-                <!-- Categories -->
                 <div class="col-lg-2 col-md-4 mb-4">
                     <h5 class="fw-bold mb-3">Categorias</h5>
-                    <ul class="list-unstyled" id="footerCategories">
-                        <!-- Loaded via JavaScript -->
-                    </ul>
+                    <ul class="list-unstyled" id="footerCategories"></ul>
                 </div>
-                
-                <!-- Payment Methods -->
                 <div class="col-lg-4 col-md-4 mb-4">
-                    <h5 class="fw-bold mb-3">Pagamentos Seguros</h5>
-                    <div class="d-flex flex-wrap gap-2 mb-3">
-                        <i class="fab fa-cc-visa fa-2x text-light"></i>
-                        <i class="fab fa-cc-mastercard fa-2x text-light"></i>
-                        <i class="fab fa-cc-amex fa-2x text-light"></i>
-                        <i class="fab fa-cc-paypal fa-2x text-light"></i>
-                        <i class="fab fa-pix fa-2x text-light"></i>
-                    </div>
+                    <h5 class="fw-bold mb-3">Pagamentos</h5>
                     <p class="small text-light mb-0">
-                        <i class="fa-solid fa-shield-alt me-1"></i>
-                        Compra 100% segura e protegida
+                        As opções de pagamento serão exibidas quando a integração de checkout estiver habilitada.
                     </p>
                 </div>
             </div>
-            
             <hr class="border-light">
-            
-            <!-- Copyright -->
             <div class="row align-items-center">
                 <div class="col-md-6 text-center text-md-start">
-                    <p class="mb-0">&copy; 2025 InNovaEcom. Todos os direitos reservados.</p>
+                    <p class="mb-0">&copy; 2026 InNovaEcom. Todos os direitos reservados.</p>
                 </div>
                 <div class="col-md-6 text-center text-md-end">
-                    <p class="mb-0">
-                        Desenvolvido por <strong>Dione Castro Alves</strong> | 
-                        <a href="https://innovadieia.com" class="text-light text-decoration-none">InNovaIdeia</a>
-                    </p>
+                    <p class="mb-0">Desenvolvido por <strong>Dione Castro Alves</strong> | InNovaIdeia</p>
                 </div>
             </div>
         </div>
     </footer>
-    
-    <!-- Cart Modal -->
+
     <div class="modal fade" id="cartModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title">
-                        <i class="fa-solid fa-shopping-cart me-2"></i>Meu Carrinho
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    <h5 class="modal-title"><i class="fa-solid fa-shopping-cart me-2"></i>Meu Carrinho</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
                 </div>
-                <div class="modal-body">
-                    <div id="cartItemsContainer">
-                        <!-- Cart items will be loaded here -->
-                        <div class="text-center py-5">
-                            <i class="fa-solid fa-cart-shopping fa-3x text-muted mb-3"></i>
-                            <p class="text-muted">Seu carrinho está vazio</p>
-                        </div>
-                    </div>
-                </div>
+                <div class="modal-body"><div id="cartItemsContainer"></div></div>
                 <div class="modal-footer justify-content-between">
                     <div>
                         <p class="mb-0"><strong>Total:</strong> <span id="cartTotal">R$ 0,00</span></p>
                         <small class="text-muted" id="cartItemsCount">0 itens</small>
                     </div>
                     <div>
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
-                            Continuar Comprando
-                        </button>
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Continuar Comprando</button>
                         <button type="button" class="btn btn-success" id="checkoutBtn" disabled>
                             Finalizar Compra <i class="fa-solid fa-arrow-right ms-1"></i>
                         </button>
@@ -272,40 +171,11 @@
             </div>
         </div>
     </div>
-    
-<!-- JavaScript Libraries -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://js.stripe.com/v3/"></script>
 
-<!-- Custom JavaScript (ordem correta) -->
-<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
-<script src="{{ url_for('static', filename='js/cart.js') }}"></script>
-<script src="{{ url_for('static', filename='js/main.js') }}"></script>
-
-<!-- Stripe Configuration -->
-<script>
-    const stripe = Stripe('{{ config.STRIPE_PUBLISHABLE_KEY }}');
-</script>
-
-{% block extra_js %}{% endblock %}
-    
-    <!-- Initialization Script
-    <script>
-        // Initialize app when document is ready
-        $(document).ready(function() {
-            // Load cart from localStorage
-            CartManager.loadCart();
-            
-            // Load categories
-            loadCategories();
-            
-            // Setup event listeners
-            setupEventListeners();
-            
-            // Check user authentication status
-            checkAuthStatus();
-        });
-    </script> -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/cart.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block extra_js %}{% endblock %}
 </body>
 </html>
