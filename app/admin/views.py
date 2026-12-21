@@ -141,9 +141,15 @@ def cupons():
     # Verificar validade para exibição
     agora = datetime.now(timezone.utc)
     for cupom in cupons:
+        inicio = cupom.data_inicio
+        fim = cupom.data_fim
+        if inicio.tzinfo is None:
+            inicio = inicio.replace(tzinfo=timezone.utc)
+        if fim.tzinfo is None:
+            fim = fim.replace(tzinfo=timezone.utc)
         cupom.valido = (
             cupom.ativo and
-            cupom.data_inicio <= agora <= cupom.data_fim and
+            inicio <= agora <= fim and
             (cupom.limite_uso is None or cupom.usado < cupom.limite_uso)
         )
     
