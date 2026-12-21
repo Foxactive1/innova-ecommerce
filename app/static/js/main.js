@@ -284,14 +284,6 @@
             }).join("");
         }
 
-        renderProducts(products) {
-            this.renderProductsIntoListing(products);
-        }
-
-        renderProductsIntoListing(products) {
-            this.renderProducts(products, "productsContainer");
-        }
-
         showToast(message, type = "info") {
             // Substituir alert() por uma notificação simples e acessível.
             let region = document.getElementById("appNotifications");
