@@ -10,6 +10,18 @@
         style: "currency", currency: "BRL"
     }).format(Number(value || 0));
 
+    const safeImageUrl = (value) => {
+        if (!value) return "/static/favicon.ico";
+        try {
+            const url = new URL(value, window.location.origin);
+            return ["http:", "https:"].includes(url.protocol)
+                ? url.href
+                : "/static/favicon.ico";
+        } catch {
+            return "/static/favicon.ico";
+        }
+    };
+
     class ShoppingCart {
         constructor() {
             this.cartItems = [];
@@ -160,7 +172,7 @@
             const markup = this.cartItems.length ? this.cartItems.map((item) => {
                 const product = item.produto || {};
                 const name = escapeHtml(product.nome || "Produto");
-                const image = escapeHtml(product.imagem_principal || product.imagem_url || "/static/favicon.ico");
+                const image = escapeHtml(safeImageUrl(product.imagem_principal || product.imagem_url));
                 const quantity = Number(item.quantidade || 1);
                 const itemId = Number(item.id);
                 return `
