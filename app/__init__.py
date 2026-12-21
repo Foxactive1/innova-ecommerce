@@ -67,7 +67,7 @@ def create_app(config_name=None):
     setup_jwt_callbacks(app)
 
     # Carrega todos os modelos antes de comandos de criação/migração do schema.
-    import app.models  # noqa: F401
+    from app import models as _models  # noqa: F401
 
     from app.api import register_api_blueprints
     from app.web import register_web_blueprints
