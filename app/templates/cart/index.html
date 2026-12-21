@@ -2,40 +2,23 @@
 {% block title %}Carrinho - InNovaEcom{% endblock %}
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h2 mb-0"><i class="fa-solid fa-shopping-cart me-2"></i>Meu Carrinho</h1>
-        <a href="/produtos" class="btn btn-outline-primary">Continuar comprando</a>
-    </div>
-    <div class="row g-4">
-        <div class="col-lg-8">
-            <div class="card"><div class="card-body" id="cartItems">
-                <div class="text-center py-5 text-muted">Carregando carrinho...</div>
-            </div></div>
-        </div>
-        <div class="col-lg-4">
-            <div class="card">
-                <div class="card-header"><h5 class="mb-0">Resumo do pedido</h5></div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Subtotal</span><strong id="subtotal">R$ 0,00</strong>
-                    </div>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Frete</span><span id="frete" class="text-muted">Calculado na finalização</span>
-                    </div>
-                    <div class="d-flex justify-content-between mb-3">
-                        <span>Desconto</span><span id="desconto" class="text-muted">Aplicado no checkout</span>
-                    </div>
-                    <hr>
-                    <div class="d-flex justify-content-between fs-5">
-                        <strong>Total parcial</strong><strong id="total">R$ 0,00</strong>
-                    </div>
-                    <p class="small text-muted mt-3">O valor final, o frete e eventuais descontos devem ser calculados e confirmados pelo servidor.</p>
-                    <button class="btn btn-success btn-lg w-100 mt-2" id="checkout-btn" disabled>
-                        <i class="fa-solid fa-lock me-2"></i>Finalizar Compra
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h2 mb-0"><i class="fa-solid fa-shopping-cart me-2"></i>Meu Carrinho</h1>
+    <a href="/produtos" class="btn btn-outline-primary">Continuar comprando</a>
+  </div>
+  <div class="row g-4">
+    <div class="col-lg-8"><div class="card"><div class="card-body" id="cartItems"><div class="text-center py-5 text-muted">Carregando carrinho...</div></div></div></div>
+    <div class="col-lg-4"><div class="card">
+      <div class="card-header"><h5 class="mb-0">Resumo do pedido</h5></div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><strong id="subtotal">R$ 0,00</strong></div>
+        <div class="d-flex justify-content-between mb-2"><span>Frete</span><span id="frete" class="text-muted">Calculado na finalização</span></div>
+        <div class="d-flex justify-content-between mb-3"><span>Desconto</span><span id="desconto" class="text-muted">Aplicado no checkout</span></div>
+        <hr><div class="d-flex justify-content-between fs-5"><strong>Total parcial</strong><strong id="total">R$ 0,00</strong></div>
+        <p class="small text-muted mt-3">O valor final, o frete e eventuais descontos serão calculados e confirmados pelo servidor.</p>
+        <a class="btn btn-success btn-lg w-100 mt-2" href="/checkout"><i class="fa-solid fa-lock me-2"></i>Finalizar Compra</a>
+      </div>
+    </div></div>
+  </div>
 </div>
 {% endblock %}

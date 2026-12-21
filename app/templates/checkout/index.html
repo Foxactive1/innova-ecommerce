@@ -1,25 +1,138 @@
 {% extends "base.html" %}
-{% block title %}Checkout indisponível - InNovaEcom{% endblock %}
+{% block title %}Finalizar compra - InNovaEcom{% endblock %}
 {% block content %}
-<section class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body p-4 p-md-5 text-center">
-                    <i class="fa-solid fa-shield-halved fa-3x text-warning mb-3"></i>
-                    <h1 class="h3 mb-3">Finalização de compra temporariamente indisponível</h1>
-                    <p class="text-muted">
-                        O checkout e o processamento de pagamentos ainda não estão integrados de ponta a ponta.
-                        Nenhuma cobrança será iniciada nesta etapa.
-                    </p>
-                    <p class="small text-muted">
-                        Seu carrinho permanece salvo na sua conta. Volte quando a integração de pagamento estiver habilitada.
-                    </p>
-                    <a href="/carrinho" class="btn btn-outline-primary me-2">Voltar ao carrinho</a>
-                    <a href="/produtos" class="btn btn-primary">Continuar comprando</a>
-                </div>
-            </div>
-        </div>
+<section class="container py-4 py-lg-5">
+  <div class="row justify-content-center"><div class="col-lg-10">
+    <div class="mb-4">
+      <a href="/carrinho" class="text-decoration-none small"><i class="fa-solid fa-arrow-left me-1"></i>Voltar ao carrinho</a>
+      <h1 class="h2 mt-2 mb-1">Finalizar compra</h1>
+      <p class="text-muted">Confira os itens, selecione o endereço e prossiga para o pagamento seguro.</p>
     </div>
+    <div id="checkoutAlert" aria-live="polite"></div>
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header bg-white py-3"><h2 class="h5 mb-0">1. Endereço de entrega</h2></div>
+          <div class="card-body">
+            <div id="savedAddressBlock" class="mb-3">
+              <label for="savedAddress" class="form-label">Selecione um endereço cadastrado</label>
+              <select id="savedAddress" class="form-select"><option value="">Carregando endereços...</option></select>
+              <div class="form-text"><a href="/enderecos">Gerenciar meus endereços</a></div>
+            </div>
+            <div id="manualAddress" class="border rounded-3 p-3" hidden>
+              <p class="fw-semibold mb-3">Informe o endereço de entrega</p>
+              <div class="row g-3">
+                <div class="col-sm-4"><label class="form-label" for="cep">CEP</label><input id="cep" class="form-control" maxlength="9"></div>
+                <div class="col-sm-8"><label class="form-label" for="logradouro">Logradouro</label><input id="logradouro" class="form-control"></div>
+                <div class="col-sm-4"><label class="form-label" for="numero">Número</label><input id="numero" class="form-control"></div>
+                <div class="col-sm-8"><label class="form-label" for="complemento">Complemento</label><input id="complemento" class="form-control"></div>
+                <div class="col-sm-6"><label class="form-label" for="bairro">Bairro</label><input id="bairro" class="form-control"></div>
+                <div class="col-sm-6"><label class="form-label" for="cidade">Cidade</label><input id="cidade" class="form-control"></div>
+                <div class="col-sm-3"><label class="form-label" for="estado">UF</label><input id="estado" class="form-control text-uppercase" maxlength="2"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white py-3"><h2 class="h5 mb-0">2. Forma de pagamento</h2></div>
+          <div class="card-body d-flex gap-3 align-items-start">
+            <i class="fa-solid fa-shield-halved text-success fs-3"></i>
+            <div><p class="fw-semibold mb-1">Pagamento protegido pelo Asaas</p>
+              <p class="text-muted small mb-0">Na próxima etapa, você poderá escolher PIX ou cartão de crédito na página segura do Asaas. Os dados do cartão não serão armazenados pelo InNovaEcom.</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white py-3"><h2 class="h5 mb-0">Resumo do pedido</h2></div>
+          <div class="card-body">
+            <div id="checkoutItems" class="mb-3"><p class="text-muted">Carregando carrinho...</p></div>
+            <hr>
+            <div class="d-flex justify-content-between"><span>Subtotal</span><strong id="checkoutSubtotal">—</strong></div>
+            <p class="small text-muted mt-2">Frete, descontos e total definitivo serão calculados pelo servidor antes da cobrança.</p>
+            <button id="payButton" class="btn btn-success btn-lg w-100 mt-2" type="button" disabled><i class="fa-solid fa-lock me-2"></i>Continuar para pagamento</button>
+            <p class="text-muted small text-center mt-3 mb-0">Você será redirecionado ao ambiente seguro do Asaas.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
 </section>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const alertBox = document.getElementById("checkoutAlert");
+  const addressSelect = document.getElementById("savedAddress");
+  const manualAddress = document.getElementById("manualAddress");
+  const payButton = document.getElementById("payButton");
+  let addresses = [];
+  const showError = (message) => { alertBox.className = "alert alert-danger"; alertBox.textContent = message; };
+  const money = (value) => new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"}).format(Number(value || 0));
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  if (!Auth.isAuthenticated()) { window.location.href = "/login?redirect=%2Fcheckout"; return; }
+
+  try {
+    const responses = await Promise.all([Auth.authFetch("/api/usuario/enderecos"), Auth.authFetch("/api/carrinho/")]);
+    const addressResponse = responses[0];
+    const cartResponse = responses[1];
+    if (!addressResponse.success) throw new Error(addressResponse.message || "Falha ao carregar endereços.");
+    if (!cartResponse.success) throw new Error(cartResponse.message || "Falha ao carregar carrinho.");
+    addresses = addressResponse.data || [];
+    const cart = cartResponse.data;
+    if (!cart || !cart.itens || !cart.itens.length) {
+      showError("Seu carrinho está vazio. Adicione produtos antes de finalizar.");
+      return;
+    }
+    if (addresses.length) {
+      addressSelect.innerHTML = addresses.map((a, i) => '<option value="' + i + '" ' + (a.principal ? "selected" : "") + '>' +
+        escapeHtml(a.nome || "Endereço") + " — " + escapeHtml(a.logradouro) + ", " + escapeHtml(a.numero) +
+        " — " + escapeHtml(a.cidade) + "/" + escapeHtml(a.estado) + "</option>").join("");
+      manualAddress.hidden = true;
+    } else {
+      document.getElementById("savedAddressBlock").hidden = true;
+      manualAddress.hidden = false;
+    }
+    document.getElementById("checkoutItems").innerHTML = cart.itens.map((item) =>
+      '<div class="d-flex justify-content-between gap-3 mb-2"><span class="small">' +
+      escapeHtml(item.produto && item.produto.nome || "Produto") + " × " + Number(item.quantidade || 0) +
+      '</span><strong class="small">' + money(item.subtotal) + "</strong></div>"
+    ).join("");
+    document.getElementById("checkoutSubtotal").textContent = money(cart.subtotal);
+    payButton.disabled = false;
+  } catch (error) {
+    showError(error.message || "Não foi possível preparar o checkout.");
+    return;
+  }
+
+  const selectedAddress = () => {
+    if (addresses.length) {
+      const index = Number(addressSelect.value);
+      return Number.isInteger(index) && addresses[index] ? addresses[index] : null;
+    }
+    const value = (id) => document.getElementById(id).value.trim();
+    return {cep:value("cep"),logradouro:value("logradouro"),numero:value("numero"),complemento:value("complemento"),
+      bairro:value("bairro"),cidade:value("cidade"),estado:value("estado").toUpperCase()};
+  };
+
+  payButton.addEventListener("click", async () => {
+    const address = selectedAddress();
+    if (!address || !address.cep) { showError("Selecione ou preencha um endereço de entrega válido."); return; }
+    if (!addresses.length && ["logradouro","numero","bairro","cidade","estado"].some((key) => !address[key])) {
+      showError("Preencha todos os campos obrigatórios do endereço."); return;
+    }
+    payButton.disabled = true;
+    payButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Preparando pagamento...';
+    try {
+      const response = await Auth.authFetch("/api/pedidos/checkout", {method:"POST",body:JSON.stringify({endereco_entrega:address})});
+      if (!response.success || !response.data || !response.data.checkout_url) throw new Error(response.message || "Não foi possível iniciar pagamento.");
+      window.location.assign(response.data.checkout_url);
+    } catch (error) {
+      showError(error.message || "Falha ao iniciar pagamento.");
+      payButton.disabled = false;
+      payButton.innerHTML = '<i class="fa-solid fa-lock me-2"></i>Continuar para pagamento';
+    }
+  });
+});
+</script>
 {% endblock %}
