@@ -60,8 +60,9 @@ def create_app(config_name=None):
     migrate.init_app(app, db)
     cors.init_app(app)
 
-    if app.config.get("RATELIMIT_ENABLED", True):
-        limiter.init_app(app)
+    # A extensão precisa ser registrada também em testes, onde RATE_LIMIT_ENABLED
+    # desabilita os bloqueios, para decorators @limiter.limit funcionarem.
+    limiter.init_app(app)
 
     setup_jwt_callbacks(app)
 
