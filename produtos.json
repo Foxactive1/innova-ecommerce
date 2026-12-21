@@ -1,0 +1,323 @@
+[
+  {
+    "id": 1,
+    "nome": "Smartphone Pro Max 512GB",
+    "descricao": "Smartphone premium com câmera tripla de 108MP, processador octa-core e bateria de longa duração",
+    "preco": 3299.99,
+    "categoria": "eletronicos",
+    "imagem": "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400&h=300&fit=crop",
+    "estoque": 15,
+    "avaliacao": 4.8,
+    "avaliacoes": [
+      {
+        "nome": "João Silva",
+        "email": "joao@example.com",
+        "nota": 5,
+        "comentario": "Excelente smartphone, superou minhas expectativas!",
+        "data": "2024-12-15T10:30:00"
+      },
+      {
+        "nome": "Maria Santos",
+        "email": "maria@example.com", 
+        "nota": 4,
+        "comentario": "Muito bom, apenas a bateria poderia durar mais.",
+        "data": "2024-12-10T14:20:00"
+      }
+    ],
+    "especificacoes": {
+      "tela": "6.7 polegadas OLED",
+      "memoria": "512GB",
+      "camera": "108MP + 12MP + 12MP",
+      "bateria": "5000mAh"
+    }
+  },
+  {
+    "id": 2,
+    "nome": "Fone Bluetooth Premium",
+    "descricao": "Fone de ouvido sem fio com cancelamento de ruído ativo e qualidade de áudio Hi-Fi",
+    "preco": 899.99,
+    "categoria": "eletronicos",
+    "imagem": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=300&fit=crop",
+    "estoque": 25,
+    "avaliacao": 4.6,
+    "avaliacoes": [
+      {
+        "nome": "Carlos Lima",
+        "email": "carlos@example.com",
+        "nota": 5,
+        "comentario": "Som incrível e o cancelamento de ruído é perfeito!",
+        "data": "2024-12-08T16:45:00"
+      }
+    ],
+    "especificacoes": {
+      "conectividade": "Bluetooth 5.2",
+      "bateria": "30h de reprodução",
+      "driver": "40mm dinâmico",
+      "peso": "250g"
+    }
+  },
+  {
+    "id": 3,
+    "nome": "Camiseta Tech Comfort",
+    "descricao": "Camiseta de alta performance com tecido respirável e proteção UV",
+    "preco": 89.99,
+    "categoria": "moda",
+    "imagem": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&h=300&fit=crop",
+    "estoque": 50,
+    "avaliacao": 4.3,
+    "avaliacoes": [
+      {
+        "nome": "Ana Costa",
+        "email": "ana@example.com",
+        "nota": 4,
+        "comentario": "Tecido muito confortável, ideal para exercícios.",
+        "data": "2024-12-05T09:15:00"
+      }
+    ],
+    "especificacoes": {
+      "material": "100% Poliéster Dry-Fit",
+      "protecao": "UV 50+",
+      "tamanhos": "P, M, G, GG",
+      "cores": "Azul, Preto, Branco, Cinza"
+    }
+  },
+  {
+    "id": 4,
+    "nome": "Smart TV 55\" 4K OLED",
+    "descricao": "Smart TV com tela OLED 4K, HDR10+ e sistema operacional Android TV integrado",
+    "preco": 2799.99,
+    "categoria": "eletronicos",
+    "imagem": "https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=400&h=300&fit=crop",
+    "estoque": 8,
+    "avaliacao": 4.9,
+    "avaliacoes": [
+      {
+        "nome": "Roberto Fernandes",
+        "email": "roberto@example.com",
+        "nota": 5,
+        "comentario": "Qualidade de imagem excepcional, vale cada centavo!",
+        "data": "2024-12-12T20:30:00"
+      },
+      {
+        "nome": "Patricia Oliveira",
+        "email": "patricia@example.com",
+        "nota": 5,
+        "comentario": "Interface muito intuitiva e cores vibrantes.",
+        "data": "2024-12-07T18:45:00"
+      }
+    ],
+    "especificacoes": {
+      "tela": "55 polegadas OLED 4K",
+      "resolucao": "3840x2160",
+      "sistema": "Android TV 11",
+      "conectividade": "Wi-Fi, Bluetooth, 4x HDMI, 2x USB"
+    }
+  },
+  {
+    "id": 5,
+    "nome": "Tênis Running Elite",
+    "descricao": "Tênis de corrida profissional com tecnologia de amortecimento avançada",
+    "preco": 299.99,
+    "categoria": "moda",
+    "imagem": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=300&fit=crop",
+    "estoque": 30,
+    "avaliacao": 4.5,
+    "avaliacoes": [
+      {
+        "nome": "Lucas Martins",
+        "email": "lucas@example.com",
+        "nota": 5,
+        "comentario": "Conforto incrível para corridas longas!",
+        "data": "2024-12-09T07:20:00"
+      },
+      {
+        "nome": "Fernanda Silva",
+        "email": "fernanda@example.com",
+        "nota": 4,
+        "comentario": "Muito bom, mas achei um pouco pesado.",
+        "data": "2024-12-03T15:10:00"
+      }
+    ],
+    "especificacoes": {
+      "material": "Mesh respirável + EVA",
+      "solado": "Borracha antiderrapante",
+      "amortecimento": "Gel de alta performance",
+      "peso": "280g"
+    }
+  },
+  {
+    "id": 6,
+    "nome": "Console Game Station Pro",
+    "descricao": "Console de videogame de nova geração com 1TB de armazenamento e gráficos 4K",
+    "preco": 2199.99,
+    "categoria": "games",
+    "imagem": "https://images.unsplash.com/photo-1606144042614-b2417e99c4e3?w=400&h=300&fit=crop",
+    "estoque": 12,
+    "avaliacao": 4.7,
+    "avaliacoes": [
+      {
+        "nome": "Gabriel Santos",
+        "email": "gabriel@example.com",
+        "nota": 5,
+        "comentario": "Graphics incríveis e carregamento super rápido!",
+        "data": "2024-12-11T21:15:00"
+      }
+    ],
+    "especificacoes": {
+      "armazenamento": "1TB SSD",
+      "resolucao": "4K a 60fps",
+      "processador": "Custom 8-core Zen 2",
+      "memoria": "16GB GDDR6"
+    }
+  },
+  {
+    "id": 7,
+    "nome": "Cafeteira Inteligente Premium",
+    "descricao": "Cafeteira com controle por app, moedor integrado e sistema de aquecimento preciso",
+    "preco": 899.99,
+    "categoria": "casa",
+    "imagem": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=400&h=300&fit=crop",
+    "estoque": 18,
+    "avaliacao": 4.4,
+    "avaliacoes": [
+      {
+        "nome": "Sandra Rodrigues",
+        "email": "sandra@example.com",
+        "nota": 4,
+        "comentario": "Café delicioso e funcionalidades modernas.",
+        "data": "2024-12-06T08:30:00"
+      }
+    ],
+    "especificacoes": {
+      "capacidade": "1.5L",
+      "potencia": "1400W",
+      "conectividade": "Wi-Fi + App",
+      "moedor": "Cerâmica cônica"
+    }
+  },
+  {
+    "id": 8,
+    "nome": "Jaqueta Impermeável Tech",
+    "descricao": "Jaqueta com tecnologia impermeável e respirável, ideal para atividades ao ar livre",
+    "preco": 349.99,
+    "categoria": "moda",
+    "imagem": "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=400&h=300&fit=crop",
+    "estoque": 22,
+    "avaliacao": 4.6,
+    "avaliacoes": [
+      {
+        "nome": "Pedro Almeida",
+        "email": "pedro@example.com",
+        "nota": 5,
+        "comentario": "Perfeita para trilhas e chuva forte!",
+        "data": "2024-12-04T12:45:00"
+      }
+    ],
+    "especificacoes": {
+      "material": "Nylon ripstop + membrana impermeável",
+      "resistencia": "10.000mm coluna d'água",
+      "respirabilidade": "10.000g/m²/24h",
+      "capuz": "Ajustável e destacável"
+    }
+  },
+  {
+    "id": 9,
+    "nome": "Mesa Gamer RGB",
+    "descricao": "Mesa gamer com iluminação RGB personalizável e porta-cabos integrado",
+    "preco": 599.99,
+    "categoria": "casa",
+    "imagem": "https://images.unsplash.com/photo-1586953208448-b95a79798f07?w=400&h=300&fit=crop",
+    "estoque": 10,
+    "avaliacao": 4.2,
+    "avaliacoes": [
+      {
+        "nome": "Thiago Rocha",
+        "email": "thiago@example.com",
+        "nota": 4,
+        "comentario": "Mesa sólida e o RGB é muito legal!",
+        "data": "2024-12-01T19:20:00"
+      }
+    ],
+    "especificacoes": {
+      "dimensoes": "120cm x 60cm x 75cm",
+      "material": "MDF 25mm + aço",
+      "iluminacao": "LED RGB 16 milhões de cores",
+      "acessorios": "Porta-cabos + mousepad integrado"
+    }
+  },
+  {
+    "id": 10,
+    "nome": "Controle Wireless Pro",
+    "descricao": "Controle sem fio profissional com resposta ultra-rápida e bateria de 40 horas",
+    "preco": 199.99,
+    "categoria": "games",
+    "imagem": "https://images.unsplash.com/photo-1592840111312-67b637c7258f?w=400&h=300&fit=crop",
+    "estoque": 35,
+    "avaliacao": 4.5,
+    "avaliacoes": [
+      {
+        "nome": "Bruno Campos",
+        "email": "bruno@example.com",
+        "nota": 5,
+        "comentario": "Precisão perfeita para jogos competitivos!",
+        "data": "2024-11-28T16:30:00"
+      }
+    ],
+    "especificacoes": {
+      "conectividade": "Bluetooth 5.1 + USB-C",
+      "bateria": "40 horas de uso",
+      "compatibilidade": "PC, Console, Mobile",
+      "peso": "220g"
+    }
+  },
+  {
+    "id": 11,
+    "nome": "Aspirador Robot Inteligente",
+    "descricao": "Aspirador robô com mapeamento laser, controle por app e base de auto-limpeza",
+    "preco": 1599.99,
+    "categoria": "casa",
+    "imagem": "https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=400&h=300&fit=crop",
+    "estoque": 7,
+    "avaliacao": 4.7,
+    "avaliacoes": [
+      {
+        "nome": "Helena Martins",
+        "email": "helena@example.com",
+        "nota": 5,
+        "comentario": "Revolucionou a limpeza da minha casa!",
+        "data": "2024-11-25T11:00:00"
+      }
+    ],
+    "especificacoes": {
+      "navegacao": "Mapeamento laser LiDAR",
+      "succao": "4000Pa",
+      "bateria": "5200mAh - 3h de uso",
+      "tanque": "600ml (água) + 470ml (sujeira)"
+    }
+  },
+  {
+    "id": 12,
+    "nome": "Relógio Smart Fitness",
+    "descricao": "Smartwatch com monitoramento completo de saúde, GPS e resistência à água",
+    "preco": 499.99,
+    "categoria": "eletronicos",
+    "imagem": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=300&fit=crop",
+    "estoque": 28,
+    "avaliacao": 4.4,
+    "avaliacoes": [
+      {
+        "nome": "Juliana Pereira",
+        "email": "juliana@example.com",
+        "nota": 4,
+        "comentario": "Muito útil para acompanhar treinos e saúde.",
+        "data": "2024-11-22T13:20:00"
+      }
+    ],
+    "especificacoes": {
+      "tela": "1.4\" AMOLED sempre ligada",
+      "sensores": "Cardíaco, SpO2, Estresse, Sono",
+      "resistencia": "5ATM + IP68",
+      "bateria": "14 dias de uso típico"
+    }
+  }
+]
