@@ -30,7 +30,6 @@ class Config:
 
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024
     UPLOAD_FOLDER = str(PROJECT_ROOT / "app" / "static" / "uploads")
-    # SVG é intencionalmente bloqueado: pode conter conteúdo ativo.
     ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 
     PRODUCTS_PER_PAGE = 12
@@ -62,6 +61,14 @@ class Config:
 
     DEFAULT_SHIPPING_COST = float(os.environ.get("DEFAULT_SHIPPING_COST", "15.00"))
     FREE_SHIPPING_MINIMUM = float(os.environ.get("FREE_SHIPPING_MINIMUM", "200.00"))
+
+    # Asaas: por padrão desativado até configurar credenciais e webhook.
+    ASAAS_ENABLED = os.environ.get("ASAAS_ENABLED", "false").lower() == "true"
+    ASAAS_API_KEY = os.environ.get("ASAAS_API_KEY")
+    ASAAS_BASE_URL = os.environ.get(
+        "ASAAS_BASE_URL", "https://api-sandbox.asaas.com/v3"
+    )
+    ASAAS_WEBHOOK_TOKEN = os.environ.get("ASAAS_WEBHOOK_TOKEN")
 
     WTF_CSRF_ENABLED = True
     WTF_CSRF_CHECK_DEFAULT = True
