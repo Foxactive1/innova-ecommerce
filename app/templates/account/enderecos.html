@@ -1,32 +1,116 @@
 {% extends "base.html" %}
-
 {% block title %}Meus Endereços - InNovaEcom{% endblock %}
-
 {% block content %}
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3"><i class="fa-solid fa-location-dot me-2"></i>Meus Endereços</h1>
-        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#enderecoModal"><i class="fa-solid fa-plus me-1"></i>Novo Endereço</button>
+        <h1 class="h3 mb-0"><i class="fa-solid fa-location-dot me-2"></i>Meus Endereços</h1>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#enderecoModal">
+            <i class="fa-solid fa-plus me-1"></i>Novo Endereço
+        </button>
     </div>
-
     <div class="row g-3" id="enderecosList">
-        <div class="col-12 text-center py-5 text-muted">Carregando...</div>
+        <div class="col-12 text-center py-5 text-muted">Carregando endereços...</div>
     </div>
+    <div id="addressMessage" class="mt-3" aria-live="polite"></div>
 </div>
 
-<!-- Modal (esqueleto) -->
-<div class="modal fade" id="enderecoModal" tabindex="-1">
-    <div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Novo Endereço</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-    <div class="modal-body"><form><div class="mb-3"><label>CEP</label><input type="text" class="form-control" required></div><div class="row"><div class="col-md-9 mb-3"><label>Logradouro</label><input type="text" class="form-control"></div><div class="col-md-3 mb-3"><label>Número</label><input type="text" class="form-control"></div></div><div class="mb-3"><label>Bairro</label><input type="text" class="form-control"></div><div class="row"><div class="col-md-8 mb-3"><label>Cidade</label><input type="text" class="form-control"></div><div class="col-md-4 mb-3"><label>Estado</label><input type="text" class="form-control"></div></div></form></div>
-    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button type="button" class="btn btn-primary">Salvar</button></div></div></div>
+<div class="modal fade" id="enderecoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="addressForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">Novo Endereço</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3"><label class="form-label" for="addressName">Identificação</label><input id="addressName" name="nome" class="form-control" value="Casa"></div>
+                    <div class="mb-3"><label class="form-label" for="cep">CEP</label><input id="cep" name="cep" class="form-control" required maxlength="9"></div>
+                    <div class="row">
+                        <div class="col-md-8 mb-3"><label class="form-label" for="logradouro">Logradouro</label><input id="logradouro" name="logradouro" class="form-control" required></div>
+                        <div class="col-md-4 mb-3"><label class="form-label" for="numero">Número</label><input id="numero" name="numero" class="form-control" required></div>
+                    </div>
+                    <div class="mb-3"><label class="form-label" for="complemento">Complemento</label><input id="complemento" name="complemento" class="form-control"></div>
+                    <div class="mb-3"><label class="form-label" for="bairro">Bairro</label><input id="bairro" name="bairro" class="form-control" required></div>
+                    <div class="row">
+                        <div class="col-md-8 mb-3"><label class="form-label" for="cidade">Cidade</label><input id="cidade" name="cidade" class="form-control" required></div>
+                        <div class="col-md-4 mb-3"><label class="form-label" for="estado">UF</label><input id="estado" name="estado" class="form-control text-uppercase" required minlength="2" maxlength="2"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar Endereço</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
+{% endblock %}
+{% block extra_js %}
 <script>
-document.addEventListener('DOMContentLoaded', async () => {
-    // Simular endereços (API não implementada no backend atual)
-    document.getElementById('enderecosList').innerHTML = `
-        <div class="col-md-6"><div class="card border-0 shadow-sm"><div class="card-body"><h6>Casa</h6><p class="mb-1">Rua Exemplo, 123</p><p class="mb-1">Bairro Centro - São Paulo/SP</p><p>CEP: 01234-567</p><span class="badge bg-success">Principal</span></div></div></div>
-        <div class="col-md-6"><div class="card border-0 shadow-sm"><div class="card-body text-center py-4"><i class="fa-regular fa-plus fa-2x text-muted mb-2"></i><p>Adicionar novo endereço</p></div></div></div>
-    `;
+document.addEventListener("DOMContentLoaded", async () => {
+    if (!Auth.isAuthenticated()) {
+        window.location.href = "/login?redirect=%2Fenderecos";
+        return;
+    }
+
+    const container = document.getElementById("enderecosList");
+    const message = document.getElementById("addressMessage");
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[c]);
+
+    const loadAddresses = async () => {
+        try {
+            const response = await Auth.authFetch("/api/usuario/enderecos");
+            if (!response.success) throw new Error(response.message || "Falha ao carregar endereços.");
+            const items = response.data || [];
+            if (!items.length) {
+                container.innerHTML = '<div class="col-12 text-muted">Nenhum endereço cadastrado.</div>';
+                return;
+            }
+            container.innerHTML = items.map((address) => `
+                <div class="col-md-6">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="h6 mb-0">${escapeHtml(address.nome || "Endereço")}</h5>
+                                ${address.principal ? '<span class="badge bg-success">Principal</span>' : ""}
+                            </div>
+                            <p class="mb-1">${escapeHtml(address.logradouro)}, ${escapeHtml(address.numero)}</p>
+                            <p class="mb-1">${escapeHtml(address.bairro)} — ${escapeHtml(address.cidade)}/${escapeHtml(address.estado)}</p>
+                            <p class="text-muted mb-0">CEP: ${escapeHtml(address.cep)}</p>
+                        </div>
+                    </div>
+                </div>`).join("");
+        } catch (error) {
+            container.textContent = error.message;
+        }
+    };
+
+    document.getElementById("addressForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const payload = Object.fromEntries(new FormData(form).entries());
+        payload.estado = String(payload.estado).toUpperCase().trim();
+
+        try {
+            const response = await Auth.authFetch("/api/usuario/enderecos", {
+                method: "POST",
+                body: JSON.stringify(payload)
+            });
+            if (!response.success) throw new Error(response.message || "Não foi possível salvar o endereço.");
+            bootstrap.Modal.getOrCreateInstance(document.getElementById("enderecoModal")).hide();
+            form.reset();
+            message.className = "alert alert-success";
+            message.textContent = "Endereço cadastrado com sucesso.";
+            await loadAddresses();
+        } catch (error) {
+            message.className = "alert alert-danger";
+            message.textContent = error.message;
+        }
+    });
+
+    await loadAddresses();
 });
 </script>
 {% endblock %}
