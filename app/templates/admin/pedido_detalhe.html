@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Pedido {{ pedido.numero_pedido }} - Administração{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <a href="{{ url_for('admin.pedidos') }}" class="text-decoration-none small">← Voltar aos pedidos</a>
+            <h1 class="h3 mt-2 mb-0">Pedido {{ pedido.numero_pedido }}</h1>
+        </div>
+        <span class="badge bg-info fs-6">{{ pedido.status }}</span>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-semibold">Itens do pedido</div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead><tr><th>Produto</th><th>Qtd.</th><th>Preço unitário</th><th>Subtotal</th></tr></thead>
+                        <tbody>
+                        {% for item in pedido.itens %}
+                            <tr>
+                                <td>{{ item.produto.nome if item.produto else 'Produto removido' }}</td>
+                                <td>{{ item.quantidade }}</td>
+                                <td>R$ {{ '%.2f'|format(item.preco_unitario) }}</td>
+                                <td>R$ {{ '%.2f'|format(item.subtotal) }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">Nenhum item registrado.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-semibold">Resumo</div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><strong>R$ {{ '%.2f'|format(pedido.subtotal) }}</strong></div>
+                    <div class="d-flex justify-content-between mb-2"><span>Frete</span><strong>R$ {{ '%.2f'|format(pedido.frete) }}</strong></div>
+                    <div class="d-flex justify-content-between mb-2"><span>Desconto</span><strong>R$ {{ '%.2f'|format(pedido.desconto) }}</strong></div>
+                    <hr>
+                    <div class="d-flex justify-content-between fs-5"><strong>Total</strong><strong>R$ {{ '%.2f'|format(pedido.total) }}</strong></div>
+                    <hr>
+                    <p class="mb-1"><strong>Pagamento:</strong> {{ pedido.status_pagamento }}</p>
+                    <p class="mb-1"><strong>Método:</strong> {{ pedido.metodo_pagamento or '—' }}</p>
+                    <p class="mb-0"><strong>Cliente:</strong> {{ pedido.usuario.nome if pedido.usuario else '—' }}</p>
+                </div>
+            </div>
+            <div class="card border-0 shadow-sm mt-3">
+                <div class="card-header bg-white fw-semibold">Entrega</div>
+                <div class="card-body">
+                    {% set endereco = pedido.endereco_entrega or {} %}
+                    <p class="mb-1">{{ endereco.get('logradouro', '') }} {{ endereco.get('numero', '') }}</p>
+                    <p class="mb-1">{{ endereco.get('bairro', '') }} — {{ endereco.get('cidade', '') }}/{{ endereco.get('estado', '') }}</p>
+                    <p class="mb-0">CEP: {{ endereco.get('cep', '—') }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
