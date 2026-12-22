@@ -48,6 +48,26 @@
                     <p class="mb-0"><strong>Cliente:</strong> {{ pedido.usuario.nome if pedido.usuario else '—' }}</p>
                 </div>
             </div>
+            <div class="card border-0 shadow-sm mt-3">
+                <div class="card-header bg-white fw-semibold">Status do pedido</div>
+                <div class="card-body">
+                    <form method="post" action="{{ url_for('admin.atualizar_status_pedido_admin', pedido_id=pedido.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-2">
+                            <select class="form-select" name="status">
+                                {% for status in ['pendente','confirmado','processando','enviado','entregue','cancelado'] %}
+                                <option value="{{ status }}" {% if pedido.status == status %}selected{% endif %}>{{ status|capitalize }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <input class="form-control" name="observacao" maxlength="500" placeholder="Observação (opcional)">
+                        </div>
+                        <button class="btn btn-primary w-100" type="submit">Atualizar status</button>
+                    </form>
+                    <p class="small text-muted mt-2 mb-0">Cancelar devolve o estoque dos itens. O status de pagamento não é alterado aqui.</p>
+                </div>
+            </div>
             {% if pedido.metodo_pagamento == "asaas" and pedido.transacao_id and pedido.status_pagamento in ["pago", "confirmado", "estorno_parcial"] %}
             <div class="card border-0 shadow-sm mt-3">
                 <div class="card-header bg-white fw-semibold">Estorno Asaas</div>

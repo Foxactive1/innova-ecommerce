@@ -54,6 +54,20 @@ class Produto(BaseModel):
         return self.estoque <= self.estoque_minimo
 
     @property
+    def imagem_principal(self):
+        """URL da imagem principal (ou da primeira por ordem), se houver."""
+        from app.models.imagem_produto import ImagemProduto
+
+        imagem = (
+            self.imagens.order_by(
+                ImagemProduto.principal.desc(),
+                ImagemProduto.ordem.asc(),
+                ImagemProduto.id.asc(),
+            ).first()
+        )
+        return imagem.url if imagem else None
+
+    @property
     def media_avaliacoes(self):
         if not self.avaliacoes.count():
             return 0.0
@@ -68,11 +82,14 @@ class Produto(BaseModel):
         return True, "Disponível"
 
     def to_dict(self, include_details=False):
+        from app.models.imagem_produto import ImagemProduto
+
         data = super().to_dict()
         data.update({
             'nome': self.nome,
             'sku': self.sku,
-            'descricao_curta': self.descricao_curta,
+            'descricao_curta': self.descricao_curta or self.descricao,
+            'imagem_principal': self.imagem_principal,
             'preco': float(self.preco),
             'preco_final': float(self.preco_final),
             'em_promocao': self.em_promocao,
@@ -93,5 +110,12 @@ class Produto(BaseModel):
                 'dimensoes': self.dimensoes,
                 'meta_titulo': self.meta_titulo,
                 'meta_descricao': self.meta_descricao,
+                'imagens': [
+                    imagem.to_dict()
+                    for imagem in self.imagens.order_by(
+                        ImagemProduto.ordem.asc(),
+                        ImagemProduto.id.asc(),
+                    ).all()
+                ],
             })
         return data

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar' if produto else 'Novo' }} Produto - Admin{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <a href="{{ url_for('admin.produtos') }}" class="text-decoration-none small">← Voltar aos produtos</a>
+  <h1 class="h3 mt-2 mb-4">{{ 'Editar' if produto else 'Novo' }} Produto</h1>
+  <form method="post" class="card border-0 shadow-sm"><div class="card-body">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+      <div class="col-md-8"><label class="form-label">Nome *</label>
+        <input class="form-control" name="nome" required value="{{ valores.get('nome','') }}"></div>
+      <div class="col-md-4"><label class="form-label">SKU *</label>
+        <input class="form-control" name="sku" required value="{{ valores.get('sku','') }}"></div>
+      <div class="col-md-4"><label class="form-label">Categoria *</label>
+        <select class="form-select" name="categoria_id" required>
+          <option value="">Selecione</option>
+          {% for cat in categorias %}
+          <option value="{{ cat.id }}" {% if valores.get('categoria_id')|string == cat.id|string %}selected{% endif %}>{{ cat.nome }}</option>
+          {% endfor %}
+        </select></div>
+      <div class="col-md-2"><label class="form-label">Preço (R$) *</label>
+        <input class="form-control" name="preco" type="number" step="0.01" min="0.01" required value="{{ valores.get('preco','') }}"></div>
+      <div class="col-md-2"><label class="form-label">Preço promocional</label>
+        <input class="form-control" name="preco_promocional" type="number" step="0.01" min="0" value="{{ valores.get('preco_promocional','') }}"></div>
+      <div class="col-md-2"><label class="form-label">Custo (R$)</label>
+        <input class="form-control" name="custo" type="number" step="0.01" min="0" value="{{ valores.get('custo','') }}"></div>
+      <div class="col-md-2"><label class="form-label">Estoque</label>
+        <input class="form-control" name="estoque" type="number" min="0" value="{{ valores.get('estoque',0) }}"></div>
+      <div class="col-md-2"><label class="form-label">Estoque mínimo</label>
+        <input class="form-control" name="estoque_minimo" type="number" min="0" value="{{ valores.get('estoque_minimo',5) }}"></div>
+      <div class="col-md-3"><label class="form-label">Marca</label>
+        <input class="form-control" name="marca" value="{{ valores.get('marca','') }}"></div>
+      <div class="col-md-3"><label class="form-label">Modelo</label>
+        <input class="form-control" name="modelo" value="{{ valores.get('modelo','') }}"></div>
+      <div class="col-md-3"><label class="form-label">Peso (kg)</label>
+        <input class="form-control" name="peso" type="number" step="0.001" min="0" value="{{ valores.get('peso','') }}"></div>
+      <div class="col-md-3"><label class="form-label">Slug (vazio = automático)</label>
+        <input class="form-control" name="slug" value="{{ valores.get('slug','') }}"></div>
+      <div class="col-12"><label class="form-label">URL da imagem principal</label>
+        <input class="form-control" name="imagem_principal" type="url" placeholder="https://..." value="{{ valores.get('imagem_principal','') }}"></div>
+      <div class="col-12"><label class="form-label">Descrição curta</label>
+        <input class="form-control" name="descricao_curta" maxlength="500" value="{{ valores.get('descricao_curta','') }}"></div>
+      <div class="col-12"><label class="form-label">Descrição</label>
+        <textarea class="form-control" name="descricao" rows="4">{{ valores.get('descricao','') }}</textarea></div>
+      <div class="col-12"><label class="form-label">Tags (separadas por vírgula)</label>
+        <input class="form-control" name="tags" value="{{ valores.get('tags','') }}"></div>
+      <div class="col-auto form-check ms-2">
+        <input class="form-check-input" type="checkbox" name="ativo" id="ativo" {% if valores.get('ativo') %}checked{% endif %}>
+        <label class="form-check-label" for="ativo">Ativo</label></div>
+      <div class="col-auto form-check">
+        <input class="form-check-input" type="checkbox" name="destaque" id="destaque" {% if valores.get('destaque') %}checked{% endif %}>
+        <label class="form-check-label" for="destaque">Destaque</label></div>
+    </div>
+    <div class="mt-4 d-flex gap-2">
+      <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk me-1"></i>Salvar produto</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.produtos') }}">Cancelar</a>
+    </div>
+  </div></form>
+</div>
+{% endblock %}

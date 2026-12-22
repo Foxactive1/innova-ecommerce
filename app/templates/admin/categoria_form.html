@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar' if categoria else 'Nova' }} Categoria - Admin{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <a href="{{ url_for('admin.categorias') }}" class="text-decoration-none small">← Voltar às categorias</a>
+  <h1 class="h3 mt-2 mb-4">{{ 'Editar' if categoria else 'Nova' }} Categoria</h1>
+  <form method="post" class="card border-0 shadow-sm"><div class="card-body">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+      <div class="col-md-6"><label class="form-label">Nome *</label>
+        <input class="form-control" name="nome" required value="{{ valores.get('nome','') }}"></div>
+      <div class="col-md-3"><label class="form-label">Ordem</label>
+        <input class="form-control" name="ordem" type="number" value="{{ valores.get('ordem',0) }}"></div>
+      <div class="col-md-3"><label class="form-label">Slug (vazio = automático)</label>
+        <input class="form-control" name="slug" value="{{ valores.get('slug','') }}"></div>
+      <div class="col-12"><label class="form-label">URL da imagem</label>
+        <input class="form-control" name="imagem_url" type="url" placeholder="https://..." value="{{ valores.get('imagem_url','') }}"></div>
+      <div class="col-12"><label class="form-label">Descrição</label>
+        <textarea class="form-control" name="descricao" rows="3">{{ valores.get('descricao','') }}</textarea></div>
+      <div class="col-auto form-check ms-2">
+        <input class="form-check-input" type="checkbox" name="ativa" id="ativa" {% if valores.get('ativa') %}checked{% endif %}>
+        <label class="form-check-label" for="ativa">Ativa</label></div>
+    </div>
+    <div class="mt-4 d-flex gap-2">
+      <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk me-1"></i>Salvar categoria</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.categorias') }}">Cancelar</a>
+    </div>
+  </div></form>
+</div>
+{% endblock %}
