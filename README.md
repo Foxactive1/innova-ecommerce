@@ -2,7 +2,7 @@
 
 Aplicação de e-commerce construída com Flask, SQLAlchemy, Jinja2, Bootstrap e JavaScript.
 
-> **Status:** em desenvolvimento. O checkout/pagamento está desativado até que o provedor seja integrado de ponta a ponta. Não habilite vendas em produção antes de concluir e validar essa integração.
+> **Status:** em desenvolvimento, sem deploy de produção. Checkout Asaas (PIX/cartão hospedado), webhook, estorno administrativo, verificação de e-mail e recuperação de senha estão implementados e testados, mas o gateway permanece desativado por padrão (`ASAAS_ENABLED=false`) até a homologação Sandbox e a configuração de produção. Não habilite vendas antes disso — ver `docs/asaas-integration.md`.
 
 ## Arquitetura oficial
 
@@ -68,8 +68,10 @@ Defina no provedor de hospedagem:
 
 - `FLASK_ENV=production`
 - `SECRET_KEY` e `JWT_SECRET_KEY` fortes, diferentes entre si e com pelo menos 32 caracteres.
-- `DATABASE_URL` apontando para PostgreSQL.
+- `DATABASE_URL` apontando para PostgreSQL, com as migrations manuais de `migrations/manual/` aplicadas após backup.
 - `CORS_ORIGINS` com os domínios reais da aplicação.
+- Para pagamentos: variáveis `ASAAS_*` conforme `docs/asaas-integration.md` (chave com `PAYMENT:READ` incluída).
+- Para e-mails: variáveis `MAIL_*` e `PUBLIC_BASE_URL` (seção abaixo).
 
 Comando de inicialização recomendado:
 
@@ -98,11 +100,11 @@ funcionando e a ausência é registrada em log. Páginas: `/verificar-email/<tok
 
 ## Fluxos ainda pendentes
 
-1. Checkout e integração do provedor de pagamento, incluindo criação de intenção de pagamento, webhook assinado, idempotência, reconciliação e reembolso.
+1. Homologação Sandbox do Asaas e deploy de produção (checklist em `docs/asaas-integration.md`).
 2. Regras completas de cupons por usuário e concorrência de uso.
-3. Migrações versionadas e validação de esquema no PostgreSQL de produção.
-4. Autenticação das páginas administrativas por mecanismo compatível com a navegação do browser.
-5. Revisão jurídica e operacional de Política de Privacidade, Termos e LGPD.
+3. Migrações versionadas (Alembic) e validação de esquema no PostgreSQL de produção — hoje há migrations manuais em `migrations/manual/`.
+4. Revisão jurídica e operacional de Política de Privacidade, Termos e LGPD.
+5. Remoção dos módulos legados da raiz, após confirmar que nenhuma integração externa os utiliza.
 
 ## Segurança
 
