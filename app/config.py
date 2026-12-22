@@ -10,9 +10,23 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
-DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{PROJECT_ROOT / 'innovaecom.db'}")
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+def normalize_database_url(url):
+    """Fixa o driver psycopg2 nas URLs PostgreSQL sem dialeto explícito.
+
+    O SQLAlchemy 2.1 mudou o DBAPI padrão de ``postgresql://`` para o
+    psycopg (v3); sem isto, o boot quebra com ``No module named 'psycopg'``
+    mesmo com o psycopg2-binary instalado.
+    """
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql://", 1)
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
+    return url
+
+
+DATABASE_URL = normalize_database_url(
+    os.environ.get("DATABASE_URL", f"sqlite:///{PROJECT_ROOT / 'innovaecom.db'}")
+)
 
 
 class Config:
