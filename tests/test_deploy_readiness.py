@@ -1,4 +1,5 @@
 """Prontidão de deploy: health informativo e bootstrap idempotente."""
+from app.config import normalize_database_url
 from app.extensions import db
 from app.models.categoria import Categoria
 
@@ -36,3 +37,19 @@ def test_create_db_e_seed_sao_idempotentes(app):
         assert db.session.execute(
             db.text("SELECT COUNT(*) FROM pedidos")
         ).scalar() == 0
+
+
+def test_database_url_postgres_fixa_driver_psycopg2():
+    # SQLAlchemy 2.1 usa psycopg (v3) como padrão de postgresql://;
+    # a normalização mantém o psycopg2-binary instalado.
+    assert normalize_database_url(
+        "postgresql://user:pass@host-pooler/db?sslmode=require"
+    ) == "postgresql+psycopg2://user:pass@host-pooler/db?sslmode=require"
+    assert normalize_database_url(
+        "postgres://user:pass@host/db"
+    ) == "postgresql+psycopg2://user:pass@host/db"
+    # Dialeto explícito e SQLite não são alterados.
+    assert normalize_database_url(
+        "postgresql+psycopg://user:pass@host/db"
+    ) == "postgresql+psycopg://user:pass@host/db"
+    assert normalize_database_url("sqlite:///tmp/x.db") == "sqlite:///tmp/x.db"
