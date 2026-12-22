@@ -1,0 +1,62 @@
+# Blueprint de homologação do InNovaEcom no Render.
+# Passo a passo completo (Neon, Asaas Sandbox, SMTP, smoke tests e virada
+# para produção) em docs/deploy-homologacao.md.
+#
+# - plan: free é só para homologação (o serviço hiberna sem tráfego e o
+#   primeiro webhook pode demorar). Antes de vender, suba para um plano pago.
+# - workers=1: cache e rate limit são em memória por processo; escalar
+#   workers exige Redis (CACHE_TYPE/RATELIMIT_STORAGE_URI).
+# - create-db/seed-db são idempotentes e preparam um banco novo. Em banco
+#   já existente com dados, aplique as migrations manuais de
+#   migrations/manual/ — create_all não altera tabelas existentes.
+services:
+  - type: web
+    name: innova-ecommerce
+    runtime: python
+    plan: free
+    region: virginia
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: >-
+      PYTHONPATH=. flask --app run create-db &&
+      PYTHONPATH=. flask --app run seed-db &&
+      gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT run:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # Preencher no painel (nunca versionar valores reais):
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      # Asaas: homologação em Sandbox; gateway só liga após o checklist.
+      - key: ASAAS_ENABLED
+        value: "false"
+      - key: ASAAS_BASE_URL
+        value: https://api-sandbox.asaas.com/v3
+      - key: ASAAS_API_KEY
+        sync: false
+      - key: ASAAS_WEBHOOK_TOKEN
+        sync: false
+      # E-mail transacional (verificação/recuperação de senha):
+      - key: MAIL_SERVER
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USE_TLS
+        value: "true"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_DEFAULT_SENDER
+        sync: false
