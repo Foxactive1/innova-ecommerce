@@ -8,7 +8,19 @@ from flask import current_app
 
 
 class AsaasError(RuntimeError):
-    """Erro controlado na comunicação com o gateway."""
+    """Erro definitivo do gateway: nenhuma cobrança foi criada."""
+
+
+class AsaasValidationError(AsaasError):
+    """Erro corrigível pelo usuário/configuração, antes de criar cobrança."""
+
+
+class AsaasInconclusiveError(AsaasError):
+    """Falha sem resposta conclusiva: a cobrança pode ter sido criada.
+
+    Quem chama não deve cancelar o pedido; deve conciliar pelo
+    ``externalReference`` (número do pedido) antes de qualquer nova tentativa.
+    """
 
 
 class AsaasService:
@@ -19,13 +31,13 @@ class AsaasService:
             "ASAAS_BASE_URL", "https://api-sandbox.asaas.com/v3"
         ).rstrip("/")
         if not api_key:
-            raise AsaasError("Gateway de pagamento não configurado.")
+            raise AsaasValidationError("Gateway de pagamento não configurado.")
         if not base_url.startswith("https://"):
-            raise AsaasError("A URL do Asaas deve utilizar HTTPS.")
+            raise AsaasValidationError("A URL do Asaas deve utilizar HTTPS.")
         return api_key, base_url
 
     @classmethod
-    def _request(cls, method, path, *, payload=None, params=None):
+    def _request(cls, method, path, *, payload=None, params=None, inconclusive=False):
         api_key, base_url = cls._settings()
         try:
             response = requests.request(
@@ -40,16 +52,22 @@ class AsaasService:
             )
         except requests.RequestException as exc:
             current_app.logger.exception("Falha de comunicação com Asaas.")
-            raise AsaasError("Não foi possível comunicar com o gateway.") from exc
+            error = AsaasInconclusiveError if inconclusive else AsaasError
+            raise error("Não foi possível comunicar com o gateway.") from exc
         if not response.ok:
             current_app.logger.error(
                 "Asaas retornou HTTP %s ao executar %s.", response.status_code, path
             )
+            if inconclusive and response.status_code >= 500:
+                raise AsaasInconclusiveError(
+                    "O gateway não respondeu de forma conclusiva."
+                )
             raise AsaasError("O gateway não conseguiu iniciar o pagamento.")
         try:
             return response.json()
         except ValueError as exc:
-            raise AsaasError("Resposta inválida recebida do gateway.") from exc
+            error = AsaasInconclusiveError if inconclusive else AsaasError
+            raise error("Resposta inválida recebida do gateway.") from exc
 
     @classmethod
     def _obter_ou_criar_cliente(cls, usuario, cpf_cnpj=None):
@@ -63,7 +81,9 @@ class AsaasService:
 
         cpf = re.sub(r"\D", "", str(usuario.cpf or cpf_cnpj or ""))
         if len(cpf) not in (11, 14):
-            raise AsaasError("Informe um CPF ou CNPJ válido para cadastrar o pagador.")
+            raise AsaasValidationError(
+                "Informe um CPF ou CNPJ válido para cadastrar o pagador."
+            )
 
         customer_payload = {
             "name": usuario.nome,
@@ -80,8 +100,47 @@ class AsaasService:
         return customer_id
 
     @classmethod
+    def buscar_cobranca_por_referencia(cls, numero_pedido):
+        """Localiza cobrança já criada para o pedido (conciliação).
+
+        Requer a permissão ``PAYMENT:READ`` na chave Asaas. Retorna
+        ``{"payment_id", "invoice_url", "status"}`` ou ``None``.
+        """
+        result = cls._request(
+            "GET", "/payments",
+            params={"externalReference": numero_pedido, "limit": 10},
+        )
+        payments = [
+            payment for payment in (result.get("data") or [])
+            if payment.get("id") and payment.get("invoiceUrl")
+            and str(payment.get("status", "")).upper() != "DELETED"
+        ]
+        if not payments:
+            return None
+        if len(payments) > 1:
+            current_app.logger.warning(
+                "Pedido %s possui %s cobranças no Asaas; reutilizando a primeira.",
+                numero_pedido, len(payments),
+            )
+        payment = payments[0]
+        return {
+            "payment_id": payment["id"],
+            "invoice_url": payment["invoiceUrl"],
+            "status": payment.get("status"),
+        }
+
+    @classmethod
     def criar_cobranca_hospedada(cls, pedido, usuario, cpf_cnpj=None):
-        """Cria cobrança UNDEFINED com seleção de PIX/cartão no Asaas."""
+        """Cria cobrança UNDEFINED com seleção de PIX/cartão no Asaas.
+
+        Idempotente por pedido: se já existir cobrança com o
+        ``externalReference`` do pedido (ex.: criada numa tentativa cuja
+        resposta se perdeu), ela é reutilizada em vez de duplicada.
+        """
+        existente = cls.buscar_cobranca_por_referencia(pedido.numero_pedido)
+        if existente:
+            return existente
+
         customer_id = cls._obter_ou_criar_cliente(usuario, cpf_cnpj)
         amount = Decimal(str(pedido.total)).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
@@ -96,11 +155,14 @@ class AsaasService:
                 "description": f"Pedido {pedido.numero_pedido} - InNovaEcom",
                 "externalReference": pedido.numero_pedido,
             },
+            inconclusive=True,
         )
         payment_id = payment.get("id")
         invoice_url = payment.get("invoiceUrl")
         if not payment_id or not invoice_url:
-            raise AsaasError("O gateway não retornou uma URL de pagamento válida.")
+            raise AsaasInconclusiveError(
+                "O gateway não retornou uma URL de pagamento válida."
+            )
         return {"payment_id": payment_id, "invoice_url": invoice_url}
 
     @classmethod

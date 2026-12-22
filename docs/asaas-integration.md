@@ -16,15 +16,16 @@ Defina no ambiente do backend:
 - `ASAAS_WEBHOOK_TOKEN`: token aleatório exclusivo, de 32 a 255 caracteres, sem espaços. Não reutilize a API Key.
 - O CPF/CNPJ é obrigatório para criar um pagador novo; o checkout solicita esse dado apenas quando o cadastro Asaas ainda não existe.
 
-Permissões mínimas da chave: CUSTOMER:READ, CUSTOMER:WRITE e PAYMENT:WRITE; para estornos, também PAYMENT_REFUND:WRITE. Em Produção, substitua a URL pela base oficial `https://api.asaas.com/v3` e utilize a chave de Produção correspondente. Nunca exponha essas variáveis no frontend ou no repositório.
+Permissões mínimas da chave: CUSTOMER:READ, CUSTOMER:WRITE, PAYMENT:READ (conciliação/idempotência) e PAYMENT:WRITE; para estornos, também PAYMENT_REFUND:WRITE. Em Produção, substitua a URL pela base oficial `https://api.asaas.com/v3` e utilize a chave de Produção correspondente. Nunca exponha essas variáveis no frontend ou no repositório.
 
 ## Migration
 
-Antes de ativar o gateway, faça backup e execute uma única vez:
+Antes de ativar o gateway, faça backup e execute uma única vez, nesta ordem:
 
-`migrations/manual/20261221_add_asaas_webhook_events.sql`
+1. `migrations/manual/20261221_add_asaas_webhook_events.sql` — tabela aditiva de eventos de webhook.
+2. `migrations/manual/20261222_add_checkout_idempotency.sql` — colunas de idempotência do checkout em `pedidos` + índice único por usuário/chave.
 
-A migration cria apenas a tabela aditiva de eventos; não altera nem remove dados existentes. Não é executada automaticamente pela aplicação.
+Nenhuma das duas altera ou remove dados existentes, e nenhuma é executada automaticamente pela aplicação.
 
 ## Webhook
 
@@ -58,11 +59,15 @@ O Asaas envia o token no header `asaas-access-token`. Esse token é diferente da
 - [ ] Testar vencimento, falha de captura, estorno total e parcial.
 - [ ] Conferir se o pedido não é confirmado antes de `PAYMENT_RECEIVED`.
 - [ ] Conferir pedido cancelado que recebe pagamento tardio: deve ir para `revisao_pagamento` e exigir conciliação manual.
-- [ ] Validar reenvio/timeout na criação da cobrança e concorrência antes de liberar tráfego real.
+- [ ] Validar no Sandbox o retry do checkout com a mesma `Idempotency-Key` (clique duplo e timeout simulado): deve retornar o mesmo pedido/cobrança, sem duplicar.
 
-## Limitações conhecidas antes de Produção
+## Idempotência do checkout
 
-A criação de cobrança precisa de uma camada adicional de idempotência por tentativa de checkout para recuperar com segurança respostas inconclusivas ou concorrentes. Em caso de timeout na criação, não repita cegamente a operação: concilie pelo `externalReference` do pedido na API/Logs do Asaas. O gateway permanece desativado por padrão até que esse cenário seja tratado e os testes Sandbox sejam concluídos.
+O frontend gera uma `Idempotency-Key` por tentativa de compra (persistida em `sessionStorage` até o sucesso) e o backend a grava no pedido com índice único por usuário. Repetir `POST /api/pedidos/checkout` com a mesma chave retorna o mesmo pedido e a mesma `invoiceUrl` (`idempotent_replay: true`), sem consumir o carrinho de novo nem criar outra cobrança.
+
+Antes de criar uma cobrança, o backend consulta `GET /payments?externalReference=<numero_pedido>` e reutiliza a cobrança existente. Se a criação falhar de forma inconclusiva (timeout, erro 5xx ou resposta inválida), o pedido **não** é cancelado: o backend tenta conciliar pelo `externalReference` e, se ainda não encontrar a cobrança, responde `502` com `retryable: true` para o cliente repetir com a mesma chave. Erros corrigíveis (ex.: CPF/CNPJ inválido) também mantêm o pedido para nova tentativa; só erro definitivo do gateway cancela o pedido e devolve o estoque.
+
+O gateway permanece desativado por padrão até a homologação Sandbox ser concluída.
 
 
 ## Estorno administrativo

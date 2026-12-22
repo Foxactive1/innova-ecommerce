@@ -25,6 +25,11 @@ class Pedido(BaseModel):
     metodo_pagamento = db.Column(db.String(50))
     data_pagamento = db.Column(db.DateTime)
     transacao_id = db.Column(db.String(100))
+    # Idempotência do checkout: chave da tentativa enviada pelo cliente e
+    # URL da cobrança hospedada, para repetir a requisição sem duplicar
+    # pedido nem cobrança.
+    checkout_idempotency_key = db.Column(db.String(80))
+    checkout_invoice_url = db.Column(db.String(500))
     cupom_id = db.Column(db.Integer, db.ForeignKey('cupons.id'))
     cupom_codigo = db.Column(db.String(50))
     observacoes = db.Column(db.Text)
@@ -36,6 +41,11 @@ class Pedido(BaseModel):
 
     __table_args__ = (
         db.Index('idx_pedido_usuario_status', 'usuario_id', 'status'),
+        db.Index(
+            'uq_pedido_usuario_checkout_key',
+            'usuario_id', 'checkout_idempotency_key',
+            unique=True,
+        ),
     )
 
     def __init__(self, **kwargs):

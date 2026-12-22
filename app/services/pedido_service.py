@@ -15,7 +15,8 @@ from app.services.frete_service import FreteService
 
 class PedidoService:
     @staticmethod
-    def criar_pedido(usuario_id, endereco_entrega, metodo_pagamento, cupom_codigo=None):
+    def criar_pedido(usuario_id, endereco_entrega, metodo_pagamento, cupom_codigo=None,
+                     checkout_idempotency_key=None):
         """Cria pedido a partir do carrinho persistido do usuário."""
         itens_carrinho = (
             CarrinhoItem.query.filter_by(usuario_id=usuario_id)
@@ -59,6 +60,7 @@ class PedidoService:
             status="pendente",
             status_pagamento="pendente",
             desconto=Decimal("0.00"),
+            checkout_idempotency_key=checkout_idempotency_key,
         )
 
         cupom = None
