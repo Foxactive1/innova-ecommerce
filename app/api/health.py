@@ -1,5 +1,5 @@
-# app/api/health.py
 """Health check para monitoramento da aplicação."""
+import os
 
 from flask import Blueprint, current_app
 from sqlalchemy import text
@@ -12,16 +12,28 @@ health_bp = Blueprint("health", __name__)
 
 @health_bp.route("", methods=["GET"])
 def health_check():
+    # Apenas indicadores booleanos/versão: nenhum segredo é exposto.
+    commit = os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT")
+    info = {
+        "service": "InNovaEcom API",
+        "environment": current_app.config.get("ENV"),
+        "commit": commit[:7] if commit else None,
+        "payments_enabled": bool(current_app.config.get("ASAAS_ENABLED")),
+        "mail_configured": bool(
+            current_app.config.get("MAIL_SUPPRESS_SEND")
+            or (
+                current_app.config.get("MAIL_USERNAME")
+                and current_app.config.get("MAIL_PASSWORD")
+            )
+        ),
+    }
     try:
         db.session.execute(text("SELECT 1"))
         return api_response(True, "Serviço operacional", {
-            "service": "InNovaEcom API",
-            "database": "healthy",
-            "environment": current_app.config.get("ENV"),
+            **info, "database": "healthy",
         })
     except Exception:
         current_app.logger.exception("Health check falhou ao consultar o banco.")
         return api_response(False, "Serviço indisponível", {
-            "service": "InNovaEcom API",
-            "database": "unhealthy",
+            **info, "database": "unhealthy",
         }, status_code=503)

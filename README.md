@@ -47,9 +47,9 @@ A aplicação ficará disponível em `http://127.0.0.1:5000`.
 As tabelas são gerenciadas por Flask-Migrate/Alembic. Não use `db.create_all()` como substituto de migrações em produção.
 
 ```bash
-flask --app run.py db init
-flask --app run.py db migrate -m "initial schema"
-flask --app run.py db upgrade
+PYTHONPATH=. flask --app run db init
+PYTHONPATH=. flask --app run db migrate -m "initial schema"
+PYTHONPATH=. flask --app run db upgrade
 ```
 
 Execute `db init` apenas se o diretório de migrações ainda não existir. Revise todo SQL de migração e faça backup antes de aplicar alterações em bancos que já contenham dados.
@@ -63,6 +63,9 @@ pytest -q
 A suíte usa banco SQLite isolado e não deve apontar para dados de produção.
 
 ## Produção
+
+Deploy de homologação (Render + Neon + Asaas Sandbox) tem blueprint pronto
+em `render.yaml` e roteiro completo em `docs/deploy-homologacao.md`.
 
 Defina no provedor de hospedagem:
 
