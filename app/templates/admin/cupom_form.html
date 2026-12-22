@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar' if cupom else 'Novo' }} Cupom - Admin{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <a href="{{ url_for('admin.cupons') }}" class="text-decoration-none small">← Voltar aos cupons</a>
+  <h1 class="h3 mt-2 mb-4">{{ 'Editar' if cupom else 'Novo' }} Cupom</h1>
+  <form method="post" class="card border-0 shadow-sm"><div class="card-body">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+      <div class="col-md-4"><label class="form-label">Código *</label>
+        <input class="form-control text-uppercase" name="codigo" required value="{{ valores.get('codigo','') }}"></div>
+      <div class="col-md-4"><label class="form-label">Tipo *</label>
+        <select class="form-select" name="tipo">
+          {% for tipo, rotulo in [('percentual','Percentual (%)'),('valor_fixo','Valor fixo (R$)'),('frete_gratis','Frete grátis')] %}
+          <option value="{{ tipo }}" {% if valores.get('tipo') == tipo %}selected{% endif %}>{{ rotulo }}</option>
+          {% endfor %}
+        </select></div>
+      <div class="col-md-4"><label class="form-label">Valor *</label>
+        <input class="form-control" name="valor" type="number" step="0.01" min="0" required value="{{ valores.get('valor','') }}"></div>
+      <div class="col-md-4"><label class="form-label">Valor mínimo do pedido (R$)</label>
+        <input class="form-control" name="valor_minimo" type="number" step="0.01" min="0" value="{{ valores.get('valor_minimo','') }}"></div>
+      <div class="col-md-4"><label class="form-label">Teto de desconto (R$)</label>
+        <input class="form-control" name="valor_maximo_desconto" type="number" step="0.01" min="0" value="{{ valores.get('valor_maximo_desconto','') }}"></div>
+      <div class="col-md-4"><label class="form-label">Descrição</label>
+        <input class="form-control" name="descricao" value="{{ valores.get('descricao','') }}"></div>
+      <div class="col-md-3"><label class="form-label">Início *</label>
+        <input class="form-control" name="data_inicio" type="datetime-local" required value="{{ valores.get('data_inicio','') }}"></div>
+      <div class="col-md-3"><label class="form-label">Fim *</label>
+        <input class="form-control" name="data_fim" type="datetime-local" required value="{{ valores.get('data_fim','') }}"></div>
+      <div class="col-md-3"><label class="form-label">Limite de uso (vazio = ilimitado)</label>
+        <input class="form-control" name="limite_uso" type="number" min="1" value="{{ valores.get('limite_uso','') }}"></div>
+      <div class="col-md-3"><label class="form-label">Limite por usuário</label>
+        <input class="form-control" name="limite_por_usuario" type="number" min="1" value="{{ valores.get('limite_por_usuario',1) }}"></div>
+      <div class="col-auto form-check ms-2">
+        <input class="form-check-input" type="checkbox" name="ativo" id="ativo" {% if valores.get('ativo') %}checked{% endif %}>
+        <label class="form-check-label" for="ativo">Ativo</label></div>
+    </div>
+    <div class="mt-4 d-flex gap-2">
+      <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk me-1"></i>Salvar cupom</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.cupons') }}">Cancelar</a>
+    </div>
+  </div></form>
+</div>
+{% endblock %}

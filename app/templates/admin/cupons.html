@@ -6,7 +6,7 @@
 <div class="container-fluid py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h3"><i class="fa-solid fa-ticket me-2"></i>Gerenciar Cupons</h1>
-        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#cupomModal"><i class="fa-solid fa-plus me-1"></i>Novo Cupom</button>
+        <a href="{{ url_for('admin.novo_cupom') }}" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>Novo Cupom</a>
     </div>
 
     <div class="card border-0 shadow-sm">
@@ -37,7 +37,7 @@
                                 {% endif %}
                             </td>
                             <td>{{ c.data_inicio.strftime('%d/%m/%Y') }} a {{ c.data_fim.strftime('%d/%m/%Y') }}</td>
-                            <td>{{ c.usos }} / {{ c.limite_uso if c.limite_uso else '∞' }}</td>
+                            <td>{{ c.usado }} / {{ c.limite_uso if c.limite_uso else '∞' }}</td>
                             <td>
                                 {% if c.valido %}
                                 <span class="badge bg-success">Válido</span>
@@ -46,7 +46,12 @@
                                 {% endif %}
                             </td>
                             <td>
-                                <button class="btn btn-sm btn-outline-secondary"><i class="fa-regular fa-pen-to-square"></i></button>
+                                <a href="{{ url_for('admin.editar_cupom', cupom_id=c.id) }}" class="btn btn-sm btn-outline-secondary" title="Editar"><i class="fa-regular fa-pen-to-square"></i></a>
+                                <form method="post" action="{{ url_for('admin.alternar_ativo_cupom', cupom_id=c.id) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button class="btn btn-sm btn-outline-{{ 'warning' if c.ativo else 'success' }}" title="{{ 'Desativar' if c.ativo else 'Ativar' }}">
+                                        <i class="fa-solid fa-{{ 'ban' if c.ativo else 'check' }}"></i></button>
+                                </form>
                             </td>
                         </tr>
                         {% else %}
@@ -59,22 +64,4 @@
     </div>
 </div>
 
-<!-- Modal novo cupom (esqueleto) -->
-<div class="modal fade" id="cupomModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header"><h5 class="modal-title">Novo Cupom</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body">
-                <form id="cupomForm">
-                    <div class="mb-3"><label>Código</label><input type="text" class="form-control" required></div>
-                    <div class="row"><div class="col-md-6 mb-3"><label>Tipo</label><select class="form-select"><option>percentual</option><option>valor_fixo</option><option>frete_gratis</option></select></div>
-                    <div class="col-md-6 mb-3"><label>Valor</label><input type="number" step="0.01" class="form-control" required></div></div>
-                    <div class="row"><div class="col-md-6 mb-3"><label>Início</label><input type="date" class="form-control" required></div>
-                    <div class="col-md-6 mb-3"><label>Fim</label><input type="date" class="form-control" required></div></div>
-                </form>
-            </div>
-            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button type="button" class="btn btn-primary">Salvar</button></div>
-        </div>
-    </div>
-</div>
 {% endblock %}

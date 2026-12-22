@@ -1,35 +1,30 @@
 {% extends "base.html" %}
-
 {% block title %}Configurações - Admin{% endblock %}
-
 {% block content %}
 <div class="container-fluid py-4">
-    <h1 class="h3 mb-4"><i class="fa-solid fa-gear me-2"></i>Configurações do Sistema</h1>
-
-    <div class="card border-0 shadow-sm">
-        <div class="card-body">
-            <ul class="nav nav-tabs" id="configTabs">
-                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#geral">Geral</button></li>
-                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#vendas">Vendas</button></li>
-                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#seguranca">Segurança</button></li>
-            </ul>
-            <div class="tab-content p-3">
-                <div class="tab-pane fade show active" id="geral">
-                    <form>
-                        <div class="mb-3"><label class="form-label">Nome do Site</label><input type="text" class="form-control" value="InNovaEcom"></div>
-                        <div class="mb-3"><label class="form-label">Email de Contato</label><input type="email" class="form-control" value="contato@innovaecom.com"></div>
-                        <button type="submit" class="btn btn-primary">Salvar Alterações</button>
-                    </form>
-                </div>
-                <div class="tab-pane fade" id="vendas">
-                    <div class="mb-3"><label>Frete Padrão (R$)</label><input type="number" step="0.01" class="form-control" value="15.00"></div>
-                    <div class="mb-3"><label>Frete Grátis Acima de (R$)</label><input type="number" step="0.01" class="form-control" value="200.00"></div>
-                </div>
-                <div class="tab-pane fade" id="seguranca">
-                    <div class="mb-3"><label>JWT Expiração (horas)</label><input type="number" class="form-control" value="24"></div>
-                </div>
-            </div>
-        </div>
+  <h1 class="h3 mb-4"><i class="fa-solid fa-gear me-2"></i>Configurações do Sistema</h1>
+  <form method="post" class="card border-0 shadow-sm"><div class="card-body">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <ul class="nav nav-tabs" id="configTabs">
+      <li class="nav-item"><button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#geral">Geral</button></li>
+      <li class="nav-item"><button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#vendas">Vendas</button></li>
+    </ul>
+    <div class="tab-content p-3">
+      <div class="tab-pane fade show active" id="geral">
+        <div class="mb-3"><label class="form-label">Nome da loja</label>
+          <input type="text" class="form-control" name="loja.nome" required value="{{ valores.get('loja.nome','') }}"></div>
+        <div class="mb-3"><label class="form-label">E-mail de contato</label>
+          <input type="email" class="form-control" name="loja.email_contato" value="{{ valores.get('loja.email_contato','') }}"></div>
+      </div>
+      <div class="tab-pane fade" id="vendas">
+        <div class="mb-3"><label class="form-label">Frete fixo (R$)</label>
+          <input type="number" step="0.01" min="0" class="form-control" name="frete.valor_fixo" required value="{{ valores.get('frete.valor_fixo','') }}"></div>
+        <div class="mb-3"><label class="form-label">Frete grátis acima de (R$)</label>
+          <input type="number" step="0.01" min="0" class="form-control" name="frete.gratis_acima_de" required value="{{ valores.get('frete.gratis_acima_de','') }}"></div>
+        <p class="small text-muted">Estes valores são usados no cálculo do frete do checkout.</p>
+      </div>
     </div>
+    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>Salvar alterações</button>
+  </div></form>
 </div>
 {% endblock %}
