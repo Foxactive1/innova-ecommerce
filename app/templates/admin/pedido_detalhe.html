@@ -54,7 +54,7 @@
                     <form method="post" action="{{ url_for('admin.atualizar_status_pedido_admin', pedido_id=pedido.id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-2">
-                            <select class="form-select" name="status">
+                            <select class="form-select" name="status" {% if pedido.status == 'cancelado' %}disabled{% endif %}>
                                 {% for status in ['pendente','confirmado','processando','enviado','entregue','cancelado'] %}
                                 <option value="{{ status }}" {% if pedido.status == status %}selected{% endif %}>{{ status|capitalize }}</option>
                                 {% endfor %}
@@ -63,9 +63,9 @@
                         <div class="mb-3">
                             <input class="form-control" name="observacao" maxlength="500" placeholder="Observação (opcional)">
                         </div>
-                        <button class="btn btn-primary w-100" type="submit">Atualizar status</button>
+                        <button class="btn btn-primary w-100" type="submit" {% if pedido.status == 'cancelado' %}disabled{% endif %}>Atualizar status</button>
                     </form>
-                    <p class="small text-muted mt-2 mb-0">Cancelar devolve o estoque dos itens. O status de pagamento não é alterado aqui.</p>
+                    <p class="small text-muted mt-2 mb-0">{% if pedido.status == 'cancelado' %}Pedido cancelado: status final, não pode ser alterado.{% else %}Cancelar devolve o estoque dos itens. O status de pagamento não é alterado aqui.{% endif %}</p>
                 </div>
             </div>
             {% if pedido.metodo_pagamento == "asaas" and pedido.transacao_id and pedido.status_pagamento in ["pago", "confirmado", "estorno_parcial"] %}
