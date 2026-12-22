@@ -44,6 +44,19 @@ vendas reais: o gateway só é habilitado no fim do checklist.
 4. Deploy e confira `GET /api/health`: deve responder `database: healthy`,
    o `commit` curto da `main`, `payments_enabled: false` e
    `mail_configured: true` (após preencher o SMTP).
+> Se o serviço foi criado como **Web Service** manual em vez de Blueprint, o
+> Render ignora o `render.yaml` e tenta o start padrão `gunicorn app:app`,
+> que falha neste projeto. Nesse caso, em **Settings** do serviço defina o
+> **Start Command** abaixo, cadastre todas as variáveis da tabela (mais
+> `FLASK_ENV=production`, `SECRET_KEY` e `JWT_SECRET_KEY` fortes e
+> diferentes, `ASAAS_ENABLED=false` e
+> `ASAAS_BASE_URL=https://api-sandbox.asaas.com/v3`) e o **Health Check
+> Path** `/api/health`; depois faça **Manual Deploy**:
+>
+> ```bash
+> PYTHONPATH=. flask --app run create-db && PYTHONPATH=. flask --app run seed-db && gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT run:app
+> ```
+
 5. Crie o administrador (interativo, pede e-mail/nome/senha): pelo shell do
    serviço ou localmente apontando para o mesmo banco, sem versionar a URL:
 
