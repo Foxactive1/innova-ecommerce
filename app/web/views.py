@@ -15,6 +15,23 @@ def login_page():
 def register_page():
     return render_template("auth/register.html")
 
+@web_bp.route("/verificar-email/<token>")
+def verificar_email_page(token):
+    from app.services.auth_service import AuthService
+    sucesso, mensagem = AuthService.verificar_email(token)
+    return render_template(
+        "auth/verificar_email.html", sucesso=sucesso, mensagem=mensagem
+    ), 200 if sucesso else 400
+
+@web_bp.route("/recuperar-senha")
+def recuperar_senha_page():
+    return render_template("auth/recuperar_senha.html")
+
+@web_bp.route("/redefinir-senha/<token>")
+def redefinir_senha_page(token):
+    # Apenas exibe o formulário; o token só é consumido no POST da API.
+    return render_template("auth/redefinir_senha.html", token=token)
+
 @web_bp.route("/produtos")
 def products_page():
     return render_template("products/list.html")
