@@ -39,9 +39,22 @@ class Config:
     MAIL_SERVER = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
     MAIL_PORT = int(os.environ.get("MAIL_PORT", "587"))
     MAIL_USE_TLS = os.environ.get("MAIL_USE_TLS", "true").lower() == "true"
+    MAIL_USE_SSL = os.environ.get("MAIL_USE_SSL", "false").lower() == "true"
     MAIL_USERNAME = os.environ.get("MAIL_USERNAME")
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD")
     MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER", "noreply@innovaecom.com")
+    MAIL_SUPPRESS_SEND = os.environ.get("MAIL_SUPPRESS_SEND", "false").lower() == "true"
+
+    # URL pública usada nos links enviados por e-mail. Em produção, defina
+    # para não depender do cabeçalho Host da requisição.
+    PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL")
+    # Validade dos links assinados enviados por e-mail (em segundos).
+    EMAIL_VERIFICATION_TOKEN_MAX_AGE = int(
+        os.environ.get("EMAIL_VERIFICATION_TOKEN_HOURS", "48")
+    ) * 3600
+    PASSWORD_RESET_TOKEN_MAX_AGE = int(
+        os.environ.get("PASSWORD_RESET_TOKEN_MINUTES", "60")
+    ) * 60
 
     CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")
     CACHE_DEFAULT_TIMEOUT = int(os.environ.get("CACHE_DEFAULT_TIMEOUT", "300"))
@@ -103,6 +116,8 @@ class TestingConfig(Config):
     WTF_CSRF_ENABLED = False
     RATELIMIT_ENABLED = False
     SESSION_COOKIE_SECURE = False
+    MAIL_SUPPRESS_SEND = True
+    PUBLIC_BASE_URL = "https://loja.example.test"
 
 
 config_by_name = {

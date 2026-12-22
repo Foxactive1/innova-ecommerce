@@ -79,14 +79,30 @@ gunicorn --workers 2 --threads 4 --bind 0.0.0.0:$PORT run:app
 
 Não publique `.env`, chaves, senhas, dumps ou arquivos de banco. Configure backup e monitore logs.
 
+## E-mail transacional
+
+Verificação de e-mail e recuperação de senha usam links assinados de
+finalidade única (não são JWTs de acesso): verificação válida por 48 horas
+(`EMAIL_VERIFICATION_TOKEN_HOURS`) e redefinição de senha por 60 minutos
+(`PASSWORD_RESET_TOKEN_MINUTES`), esta de uso único — trocar a senha invalida
+links já emitidos. Os pedidos de reenvio/recuperação respondem sempre com a
+mesma mensagem genérica, exista ou não a conta.
+
+Para enviar de verdade, configure `MAIL_USERNAME`, `MAIL_PASSWORD`,
+`MAIL_DEFAULT_SENDER` e `PUBLIC_BASE_URL` (URL pública da loja, usada nos
+links). Sem credenciais SMTP, nenhum e-mail é enviado — o cadastro continua
+funcionando e a ausência é registrada em log. Páginas: `/verificar-email/<token>`,
+`/recuperar-senha` e `/redefinir-senha/<token>`; API em
+`/api/auth/reenviar-verificacao`, `/api/auth/recuperar-senha` e
+`/api/auth/redefinir-senha`.
+
 ## Fluxos ainda pendentes
 
 1. Checkout e integração do provedor de pagamento, incluindo criação de intenção de pagamento, webhook assinado, idempotência, reconciliação e reembolso.
-2. Fluxo de verificação de e-mail e recuperação de senha.
-3. Regras completas de cupons por usuário e concorrência de uso.
-4. Migrações versionadas e validação de esquema no PostgreSQL de produção.
-5. Autenticação das páginas administrativas por mecanismo compatível com a navegação do browser.
-6. Revisão jurídica e operacional de Política de Privacidade, Termos e LGPD.
+2. Regras completas de cupons por usuário e concorrência de uso.
+3. Migrações versionadas e validação de esquema no PostgreSQL de produção.
+4. Autenticação das páginas administrativas por mecanismo compatível com a navegação do browser.
+5. Revisão jurídica e operacional de Política de Privacidade, Termos e LGPD.
 
 ## Segurança
 
