@@ -312,3 +312,18 @@ def test_status_pedido_e_cancelamento_devolve_estoque_uma_vez(app, client):
         assert db.session.get(Produto, produto_id).estoque == 10
         logs = LogPedido.query.filter_by(pedido_id=pedido_id).all()
         assert [log.status_novo for log in logs] == ["enviado", "cancelado"]
+
+    # Cancelado é terminal: tentar reabrir e cancelar de novo não pode
+    # devolver o estoque uma segunda vez (revisão da PR #11).
+    token = _csrf(client, f"/admin/pedidos/{pedido_id}")
+    client.post(f"/admin/pedidos/{pedido_id}/status",
+                data={"csrf_token": token, "status": "processando"})
+    token = _csrf(client, f"/admin/pedidos/{pedido_id}")
+    client.post(f"/admin/pedidos/{pedido_id}/status",
+                data={"csrf_token": token, "status": "cancelado"})
+    with app.app_context():
+        pedido = db.session.get(Pedido, pedido_id)
+        assert pedido.status == "cancelado"
+        assert db.session.get(Produto, produto_id).estoque == 10
+        logs = LogPedido.query.filter_by(pedido_id=pedido_id).all()
+        assert [log.status_novo for log in logs] == ["enviado", "cancelado"]

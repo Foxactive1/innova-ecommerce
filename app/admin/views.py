@@ -871,6 +871,11 @@ def atualizar_status_pedido_admin(pedido_id):
     if novo_status == pedido.status:
         flash('O pedido já está neste status.', 'info')
         return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+    if pedido.status == 'cancelado':
+        # Cancelado é terminal: sair dele e cancelar de novo devolveria
+        # o estoque uma segunda vez (achado P1 da revisão da PR #11).
+        flash('Pedido cancelado não pode mudar de status.', 'danger')
+        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
     if novo_status == 'cancelado' and pedido.status == 'entregue':
         flash('Pedido já entregue não pode ser cancelado.', 'danger')
         return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
