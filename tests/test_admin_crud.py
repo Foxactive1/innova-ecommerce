@@ -327,3 +327,47 @@ def test_status_pedido_e_cancelamento_devolve_estoque_uma_vez(app, client):
         assert db.session.get(Produto, produto_id).estoque == 10
         logs = LogPedido.query.filter_by(pedido_id=pedido_id).all()
         assert [log.status_novo for log in logs] == ["enviado", "cancelado"]
+
+
+def test_dashboard_renderiza_pedidos_estoque_baixo_e_menu(app, client):
+    _login_admin(app, client)
+    categoria_id = _categoria(app)
+    with app.app_context():
+        cliente = Usuario(nome="Cliente Dashboard", email="dash@example.test",
+                          ativo=True)
+        cliente.set_senha("SenhaForte123")
+        produto = Produto(nome="Produto Acabando", sku="ACB-001",
+                          preco=Decimal("10.00"), estoque=1, estoque_minimo=5,
+                          categoria_id=categoria_id, ativo=True,
+                          slug="produto-acabando")
+        db.session.add_all([cliente, produto])
+        db.session.flush()
+        pedido = Pedido(
+            numero_pedido="PED-DASH-1", usuario_id=cliente.id,
+            status="confirmado", status_pagamento="pago",
+            subtotal=Decimal("10.00"), frete=Decimal("15.00"),
+            total=Decimal("25.00"), endereco_entrega={"cep": "14400000"},
+        )
+        db.session.add(pedido)
+        db.session.commit()
+        pedido_id, produto_id = pedido.id, produto.id
+
+    pagina = client.get("/admin/").get_data(as_text=True)
+    assert "Carregar via API" not in pagina
+    assert "PED-DASH-1" in pagina
+    assert "Cliente Dashboard" in pagina
+    assert f'href="/admin/pedidos/{pedido_id}"' in pagina
+    assert "Produto Acabando" in pagina
+    assert "ACB-001" in pagina
+    assert f'href="/admin/produtos/editar/{produto_id}"' in pagina
+    # Menu de navegação do admin presente com os destinos principais.
+    for destino in ("/admin/produtos", "/admin/categorias", "/admin/pedidos",
+                    "/admin/cupons", "/admin/usuarios", "/admin/configuracoes",
+                    "/admin/relatorios", "/admin/produtos/estoque-baixo"):
+        assert f'href="{destino}"' in pagina, destino
+    assert 'action="/admin/logout"' in pagina
+
+    # O menu também aparece nas demais telas do painel (exceto login).
+    for caminho in ("/admin/produtos", "/admin/pedidos", "/admin/usuarios"):
+        html = client.get(caminho).get_data(as_text=True)
+        assert 'aria-label="Navegação administrativa"' in html, caminho

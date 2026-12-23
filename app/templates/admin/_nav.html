@@ -1,0 +1,40 @@
+{# Navegação do painel administrativo: barra rolável no celular. #}
+{% set nav_itens = [
+    ('admin.dashboard', 'Dashboard', 'fa-gauge-high'),
+    ('admin.produtos', 'Produtos', 'fa-box'),
+    ('admin.categorias', 'Categorias', 'fa-tags'),
+    ('admin.pedidos', 'Pedidos', 'fa-receipt'),
+    ('admin.cupons', 'Cupons', 'fa-ticket'),
+    ('admin.usuarios', 'Usuários', 'fa-users'),
+    ('admin.produtos_estoque_baixo', 'Estoque baixo', 'fa-exclamation-triangle'),
+    ('admin.relatorios', 'Relatórios', 'fa-chart-pie'),
+    ('admin.configuracoes', 'Configurações', 'fa-gear'),
+] %}
+{% set endpoint_atual = request.endpoint or '' %}
+<nav class="admin-nav mb-4" aria-label="Navegação administrativa">
+    <ul class="nav nav-pills flex-nowrap overflow-auto pb-1 gap-1">
+        {% for endpoint, rotulo, icone in nav_itens %}
+        {% set grupos = {
+            'admin.produtos': ['admin.produtos', 'admin.novo_produto', 'admin.editar_produto'],
+            'admin.categorias': ['admin.categorias', 'admin.nova_categoria', 'admin.editar_categoria'],
+            'admin.pedidos': ['admin.pedidos', 'admin.detalhe_pedido'],
+            'admin.cupons': ['admin.cupons', 'admin.novo_cupom', 'admin.editar_cupom'],
+            'admin.usuarios': ['admin.usuarios', 'admin.novo_usuario', 'admin.editar_usuario'],
+        } %}
+        {% set ativo = endpoint_atual in grupos.get(endpoint, [endpoint]) %}
+        <li class="nav-item flex-shrink-0">
+            <a class="nav-link{% if ativo %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if ativo %} aria-current="page"{% endif %}>
+                <i class="fa-solid {{ icone }} me-1"></i>{{ rotulo }}
+            </a>
+        </li>
+        {% endfor %}
+        <li class="nav-item flex-shrink-0">
+            <form method="post" action="{{ url_for('admin.logout') }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="nav-link text-danger border-0 bg-transparent">
+                    <i class="fa-solid fa-right-from-bracket me-1"></i>Sair
+                </button>
+            </form>
+        </li>
+    </ul>
+</nav>
