@@ -408,3 +408,18 @@ def test_admin_produtos_com_campos_nulos_do_sql(app, client):
     response = client.get("/admin/produtos")
     assert response.status_code == 200
     assert "Legado SQL" in response.get_data(as_text=True)
+
+
+def test_admin_produto_peso_em_gramas_recusado(app, client):
+    """Peso é em kg: 150 (gramas) estouraria frete/cotação, deve recusar."""
+    _login_admin(app, client)
+    categoria_id = _categoria(app)
+    response = _post(client, "/admin/produtos/novo", {
+        "nome": "Camiseta", "sku": "CAM-150", "categoria_id": str(categoria_id),
+        "preco": "59.90", "estoque": "10", "estoque_minimo": "5",
+        "peso": "150", "ativo": "on",
+    })
+    assert response.status_code == 400
+    assert "unidade" in response.get_data(as_text=True)
+    with app.app_context():
+        assert Produto.query.filter_by(sku="CAM-150").first() is None
