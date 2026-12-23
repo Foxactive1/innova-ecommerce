@@ -503,6 +503,11 @@ def _salvar_produto(produto):
             raise ValueError('Peso inválido.')
         if peso < 0:
             raise ValueError('O peso não pode ser negativo.')
+        if peso > 30:
+            raise ValueError(
+                'Peso acima de 30 kg: confira a unidade — o campo é em kg '
+                '(ex.: 150 g = 0,150).'
+            )
 
     produto.nome = nome
     produto.sku = sku
