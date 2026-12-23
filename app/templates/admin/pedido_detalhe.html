@@ -46,6 +46,7 @@
                     <hr>
                     <p class="mb-1"><strong>Pagamento:</strong> {{ pedido.status_pagamento }}</p>
                     <p class="mb-1"><strong>Método:</strong> {{ pedido.metodo_pagamento or '—' }}</p>
+                    {% if pedido.tipo_frete %}<p class="mb-1"><strong>Entrega:</strong> {{ pedido.tipo_frete }}{% if pedido.prazo_entrega_dias %} · até {{ pedido.prazo_entrega_dias }} dias úteis{% endif %}</p>{% endif %}
                     <p class="mb-0"><strong>Cliente:</strong> {{ pedido.usuario.nome if pedido.usuario else '—' }}</p>
                 </div>
             </div>

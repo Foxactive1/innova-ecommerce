@@ -97,6 +97,19 @@ class Config:
     )
     ASAAS_WEBHOOK_TOKEN = os.environ.get("ASAAS_WEBHOOK_TOKEN")
 
+    # Melhor Envio: cotação de frete; desativado até configurar token/origem.
+    MELHOR_ENVIO_ENABLED = os.environ.get("MELHOR_ENVIO_ENABLED", "false").lower() == "true"
+    MELHOR_ENVIO_TOKEN = os.environ.get("MELHOR_ENVIO_TOKEN")
+    MELHOR_ENVIO_BASE_URL = os.environ.get(
+        "MELHOR_ENVIO_BASE_URL", "https://sandbox.melhorenvio.com.br"
+    )
+    MELHOR_ENVIO_CEP_ORIGEM = os.environ.get("MELHOR_ENVIO_CEP_ORIGEM")
+    MELHOR_ENVIO_USER_AGENT = os.environ.get(
+        "MELHOR_ENVIO_USER_AGENT", "InNovaEcom (contato@innovaideia.com.br)"
+    )
+    MELHOR_ENVIO_SERVICES = os.environ.get("MELHOR_ENVIO_SERVICES")
+    MELHOR_ENVIO_RETIRADA = os.environ.get("MELHOR_ENVIO_RETIRADA", "true").lower() == "true"
+
     WTF_CSRF_ENABLED = True
     WTF_CSRF_CHECK_DEFAULT = True
     SESSION_COOKIE_NAME = "innovaecom_session"

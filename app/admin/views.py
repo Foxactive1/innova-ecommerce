@@ -460,6 +460,9 @@ def _produto_valores(produto=None):
         'marca': produto.marca or '', 'modelo': produto.modelo or '',
         'tags': produto.tags or '',
         'peso': str(produto.peso) if produto.peso else '',
+        'altura': (produto.dimensoes or {}).get('altura', '') if isinstance(produto.dimensoes, dict) else '',
+        'largura': (produto.dimensoes or {}).get('largura', '') if isinstance(produto.dimensoes, dict) else '',
+        'comprimento': (produto.dimensoes or {}).get('comprimento', '') if isinstance(produto.dimensoes, dict) else '',
         'slug': produto.slug or '',
         'imagem_principal': produto.imagem_principal or '',
         'ativo': 'on' if produto.ativo else '',
@@ -515,6 +518,12 @@ def _salvar_produto(produto):
     produto.modelo = (request.form.get('modelo') or '').strip() or None
     produto.tags = (request.form.get('tags') or '').strip() or None
     produto.peso = peso
+    dimensoes = {}
+    for campo in ('altura', 'largura', 'comprimento'):
+        valor_dim = _int_form(campo, padrao=None, minimo=0)
+        if valor_dim:
+            dimensoes[campo] = valor_dim
+    produto.dimensoes = dimensoes or None
     produto.ativo = _check('ativo')
     produto.destaque = _check('destaque')
     slug_bruto = (request.form.get('slug') or '').strip()

@@ -18,6 +18,9 @@ class Pedido(BaseModel):
     total = db.Column(db.Numeric(10, 2), nullable=False)
     endereco_entrega = db.Column(db.JSON, nullable=False)
     metodo_entrega = db.Column(db.String(50))
+    tipo_frete = db.Column(db.String(100))
+    frete_servico_id = db.Column(db.String(50))
+    prazo_entrega_dias = db.Column(db.Integer)
     prazo_entrega = db.Column(db.Integer)
     codigo_rastreamento = db.Column(db.String(100))
     data_envio = db.Column(db.DateTime)
@@ -73,6 +76,9 @@ class Pedido(BaseModel):
             'subtotal': float(self.subtotal),
             'desconto': float(self.desconto),
             'frete': float(self.frete),
+            'tipo_frete': self.tipo_frete,
+            'frete_servico_id': self.frete_servico_id,
+            'prazo_entrega_dias': self.prazo_entrega_dias,
             'total': float(self.total),
             'quantidade_itens': self.quantidade_itens,
             'data_envio': self.data_envio.isoformat() if self.data_envio else None,

@@ -190,6 +190,7 @@ def iniciar_checkout():
             metodo_pagamento="asaas",
             cupom_codigo=payload.get("cupom_codigo"),
             checkout_idempotency_key=idempotency_key,
+            frete_servico_id=payload.get("frete_servico_id"),
         )
     except IntegrityError:
         # Corrida entre duas requisições com a mesma chave: a outra venceu.

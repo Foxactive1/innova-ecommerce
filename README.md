@@ -74,6 +74,7 @@ Defina no provedor de hospedagem:
 - `DATABASE_URL` apontando para PostgreSQL, com as migrations manuais de `migrations/manual/` aplicadas após backup.
 - `CORS_ORIGINS` com os domínios reais da aplicação.
 - Para pagamentos: variáveis `ASAAS_*` conforme `docs/asaas-integration.md` (chave com `PAYMENT:READ` incluída).
+- Para frete: cotação Melhor Envio com variáveis `MELHOR_ENVIO_*` conforme `docs/frete-melhor-envio.md` (desativada por padrão; fallback para o frete fixo).
 - Para e-mails: variáveis `MAIL_*` e `PUBLIC_BASE_URL` (seção abaixo).
 
 Comando de inicialização recomendado:

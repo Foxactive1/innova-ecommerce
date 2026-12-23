@@ -57,7 +57,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const canCancel = order.status === "pendente" && order.status_pagamento !== "pago";
                 return `
                     <tr>
-                        <td>#${escapeHtml(order.numero_pedido || order.id)}</td>
+                        <td>#${escapeHtml(order.numero_pedido || order.id)}${order.tipo_frete ? `<br><small class="text-muted">${escapeHtml(order.tipo_frete)}${order.prazo_entrega_dias ? " · até " + Number(order.prazo_entrega_dias) + " dias úteis" : ""}</small>` : ""}</td>
                         <td>${created}</td>
                         <td>${currency(order.total)}</td>
                         <td><span class="badge bg-info">${status}</span></td>

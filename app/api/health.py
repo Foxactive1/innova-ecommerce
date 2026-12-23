@@ -19,6 +19,7 @@ def health_check():
         "environment": current_app.config.get("ENV"),
         "commit": commit[:7] if commit else None,
         "payments_enabled": bool(current_app.config.get("ASAAS_ENABLED")),
+        "shipping_enabled": bool(current_app.config.get("MELHOR_ENVIO_ENABLED")),
         "mail_configured": bool(
             current_app.config.get("MAIL_SUPPRESS_SEND")
             or (
