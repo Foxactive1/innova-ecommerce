@@ -16,7 +16,7 @@ from app.services.frete_service import FreteService
 class PedidoService:
     @staticmethod
     def criar_pedido(usuario_id, endereco_entrega, metodo_pagamento, cupom_codigo=None,
-                     checkout_idempotency_key=None):
+                     checkout_idempotency_key=None, frete_servico_id=None):
         """Cria pedido a partir do carrinho persistido do usuário."""
         itens_carrinho = (
             CarrinhoItem.query.filter_by(usuario_id=usuario_id)
@@ -42,14 +42,16 @@ class PedidoService:
             produtos[item.produto_id] = produto
 
         subtotal = sum((item.subtotal for item in itens_carrinho), Decimal("0.00"))
-        peso_total = sum(
-            (Decimal(str(produtos[item.produto_id].peso or 0)) * item.quantidade
-             for item in itens_carrinho),
-            Decimal("0.000"),
+        # Recota no servidor: o preço cobrado é o da opção recotada, nunca
+        # um valor enviado pelo cliente. Se a opção escolhida sumiu ou a
+        # cotação falhou, FreteService já devolve o fallback fixo.
+        cotacao = FreteService.cotar_opcoes(
+            endereco_entrega.get("cep", ""),
+            [(produtos[item.produto_id], item.quantidade) for item in itens_carrinho],
+            subtotal,
         )
-        frete = FreteService.calcular_frete(
-            endereco_entrega.get("cep", ""), float(peso_total), subtotal
-        )
+        opcao_frete = FreteService.escolher_opcao(cotacao, frete_servico_id)
+        frete = opcao_frete["preco"]
 
         pedido = Pedido(
             usuario_id=usuario_id,
@@ -61,6 +63,9 @@ class PedidoService:
             status_pagamento="pendente",
             desconto=Decimal("0.00"),
             checkout_idempotency_key=checkout_idempotency_key,
+            tipo_frete=opcao_frete["nome"],
+            frete_servico_id=str(opcao_frete["servico_id"]),
+            prazo_entrega_dias=opcao_frete.get("prazo_max"),
         )
 
         cupom = None

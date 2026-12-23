@@ -33,8 +33,14 @@
             </div>
           </div>
         </div>
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header bg-white py-3"><h2 class="h5 mb-0">2. Entrega</h2></div>
+          <div class="card-body">
+            <div id="freteOpcoes"><p class="text-muted small mb-0">Informe o CEP para ver as opções de entrega.</p></div>
+          </div>
+        </div>
         <div class="card border-0 shadow-sm">
-          <div class="card-header bg-white py-3"><h2 class="h5 mb-0">2. Forma de pagamento</h2></div>
+          <div class="card-header bg-white py-3"><h2 class="h5 mb-0">3. Forma de pagamento</h2></div>
           <div class="card-body d-flex gap-3 align-items-start">
             <i class="fa-solid fa-shield-halved text-success fs-3"></i>
             <div><p class="fw-semibold mb-1">Pagamento protegido pelo Asaas</p>
@@ -49,7 +55,10 @@
             <div id="checkoutItems" class="mb-3"><p class="text-muted">Carregando carrinho...</p></div>
             <hr>
             <div class="d-flex justify-content-between"><span>Subtotal</span><strong id="checkoutSubtotal">—</strong></div>
-            <p class="small text-muted mt-2">Frete, descontos e total definitivo serão calculados pelo servidor antes da cobrança.</p>
+            <div class="d-flex justify-content-between"><span>Frete</span><strong id="checkoutFrete">—</strong></div>
+            <hr>
+            <div class="d-flex justify-content-between fs-5"><span>Total</span><strong id="checkoutTotal">—</strong></div>
+            <p class="small text-muted mt-2">O frete é recalculado pelo servidor antes da cobrança.</p>
             <button id="payButton" class="btn btn-success btn-lg w-100 mt-2" type="button" disabled><i class="fa-solid fa-lock me-2"></i>Continuar para pagamento</button>
             <p class="text-muted small text-center mt-3 mb-0">Você será redirecionado ao ambiente seguro do Asaas.</p>
           </div>
@@ -67,6 +76,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   const manualAddress = document.getElementById("manualAddress");
   const payButton = document.getElementById("payButton");
   let addresses = [];
+  let subtotal = 0;
+  let freteSelecionado = null;
   const showError = (message) => { alertBox.className = "alert alert-danger"; alertBox.textContent = message; };
   const money = (value) => new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"}).format(Number(value || 0));
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -98,7 +109,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       escapeHtml(item.produto && item.produto.nome || "Produto") + " × " + Number(item.quantidade || 0) +
       '</span><strong class="small">' + money(item.subtotal) + "</strong></div>"
     ).join("");
-    document.getElementById("checkoutSubtotal").textContent = money(cart.subtotal);
+    subtotal = Number(cart.subtotal || 0);
+    document.getElementById("checkoutSubtotal").textContent = money(subtotal);
+    document.getElementById("checkoutTotal").textContent = money(subtotal);
     payButton.disabled = false;
   } catch (error) {
     showError(error.message || "Não foi possível preparar o checkout.");
@@ -114,6 +127,52 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {cep:value("cep"),logradouro:value("logradouro"),numero:value("numero"),complemento:value("complemento"),
       bairro:value("bairro"),cidade:value("cidade"),estado:value("estado").toUpperCase()};
   };
+
+  const atualizarTotal = () => {
+    const frete = freteSelecionado ? Number(freteSelecionado.preco || 0) : 0;
+    document.getElementById("checkoutFrete").textContent = freteSelecionado ? money(frete) : "—";
+    document.getElementById("checkoutTotal").textContent = money(subtotal + frete);
+  };
+
+  const cotarFrete = async () => {
+    const address = selectedAddress();
+    const cep = address && String(address.cep || "").replace(/\D/g, "");
+    const box = document.getElementById("freteOpcoes");
+    if (!cep || cep.length !== 8) {
+      freteSelecionado = null; atualizarTotal();
+      box.innerHTML = '<p class="text-muted small mb-0">Informe o CEP para ver as opções de entrega.</p>';
+      return;
+    }
+    box.innerHTML = '<p class="text-muted small mb-0">Calculando frete...</p>';
+    try {
+      const response = await Auth.authFetch("/api/frete/cotar", {method:"POST", body:JSON.stringify({cep})});
+      if (!response.success || !response.data || !response.data.opcoes.length) throw new Error(response.message || "Sem opções de frete.");
+      const opcoes = response.data.opcoes;
+      box.innerHTML = opcoes.map((opcao, i) => {
+        const prazo = opcao.prazo_max == null ? "" :
+          (opcao.prazo_max === 0 ? " · imediato" :
+           " · " + (opcao.prazo_min && opcao.prazo_min !== opcao.prazo_max ? opcao.prazo_min + "–" + opcao.prazo_max : opcao.prazo_max) + " dias úteis");
+        const preco = Number(opcao.preco) === 0 ? "Grátis" : money(opcao.preco);
+        return '<label class="d-flex justify-content-between align-items-center border rounded-3 p-3 mb-2" style="cursor:pointer">' +
+          '<span class="d-flex align-items-center gap-2"><input type="radio" name="freteOpcao" value="' + i + '"' + (i === 0 ? " checked" : "") + '>' +
+          '<span><strong>' + escapeHtml(opcao.nome) + '</strong><small class="text-muted">' + escapeHtml(prazo) + '</small></span></span>' +
+          '<strong>' + preco + '</strong></label>';
+      }).join("");
+      freteSelecionado = opcoes[0];
+      box.querySelectorAll('input[name="freteOpcao"]').forEach((radio) => {
+        radio.addEventListener("change", () => { freteSelecionado = opcoes[Number(radio.value)]; atualizarTotal(); });
+      });
+      atualizarTotal();
+    } catch (error) {
+      freteSelecionado = null; atualizarTotal();
+      box.innerHTML = '<p class="text-danger small mb-0">' + escapeHtml(error.message || "Não foi possível cotar o frete.") + '</p>';
+    }
+  };
+  addressSelect.addEventListener("change", cotarFrete);
+  document.getElementById("cep").addEventListener("input", (event) => {
+    if (event.target.value.replace(/\D/g, "").length === 8) cotarFrete();
+  });
+  cotarFrete();
 
   payButton.addEventListener("click", async () => {
     const address = selectedAddress();
@@ -133,7 +192,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           : "chk-" + Date.now() + "-" + Math.random().toString(36).slice(2, 12);
         sessionStorage.setItem("innovaecom_checkout_key", checkoutKey);
       }
-      const response = await Auth.authFetch("/api/pedidos/checkout", {method:"POST",headers:{"Idempotency-Key":checkoutKey},body:JSON.stringify({endereco_entrega:address,cpf_cnpj:document.getElementById("cpfCnpj").value.replace(/\D/g,"")})});
+      const response = await Auth.authFetch("/api/pedidos/checkout", {method:"POST",headers:{"Idempotency-Key":checkoutKey},body:JSON.stringify({endereco_entrega:address,frete_servico_id:freteSelecionado ? freteSelecionado.servico_id : null,cpf_cnpj:document.getElementById("cpfCnpj").value.replace(/\D/g,"")})});
       if (!response.success || !response.data || !response.data.checkout_url) throw new Error(response.message || "Não foi possível iniciar pagamento.");
       sessionStorage.removeItem("innovaecom_checkout_key");
       window.location.assign(response.data.checkout_url);
