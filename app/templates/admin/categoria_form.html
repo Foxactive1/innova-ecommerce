@@ -2,6 +2,7 @@
 {% block title %}{{ 'Editar' if categoria else 'Nova' }} Categoria - Admin{% endblock %}
 {% block content %}
 <div class="container py-4">
+    {% include "admin/_nav.html" %}
   <a href="{{ url_for('admin.categorias') }}" class="text-decoration-none small">← Voltar às categorias</a>
   <h1 class="h3 mt-2 mb-4">{{ 'Editar' if categoria else 'Nova' }} Categoria</h1>
   <form method="post" class="card border-0 shadow-sm"><div class="card-body">

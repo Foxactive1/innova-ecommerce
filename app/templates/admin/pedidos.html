@@ -4,6 +4,7 @@
 
 {% block content %}
 <div class="container-fluid py-4">
+    {% include "admin/_nav.html" %}
     <h1 class="h3 mb-4"><i class="fa-solid fa-receipt me-2"></i>Gerenciar Pedidos</h1>
 
     <div class="card border-0 shadow-sm">
@@ -44,7 +45,7 @@
                             <td>#{{ p.numero_pedido if p.numero_pedido else p.id }}</td>
                             <td>{{ p.usuario.nome if p.usuario else 'Cliente' }}</td>
                             <td>{{ p.data_criacao.strftime('%d/%m/%Y %H:%M') if p.data_criacao }}</td>
-                            <td>R$ {{ "%.2f"|format(p.valor_total) }}</td>
+                            <td>R$ {{ "%.2f"|format(p.total) }}</td>
                             <td>
                                 {% set status_class = {
                                     'pendente': 'warning',

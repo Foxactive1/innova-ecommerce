@@ -4,88 +4,50 @@
 
 {% block content %}
 <div class="container-fluid py-4">
+    {% include "admin/_nav.html" %}
     <h1 class="h3 mb-4">
         <i class="fa-solid fa-gauge-high me-2"></i>Dashboard Administrativo
     </h1>
 
     <!-- Cards de Estatísticas -->
-    <div class="row g-3 mb-4">
+    <div class="row g-2 g-md-3 mb-4">
+        {% set cards = [
+            ('Usuários', stats.total_usuarios if stats else 0, (stats.usuarios_ativos if stats else 0) ~ ' ativos', 'fa-users', 'primary', 'text-success'),
+            ('Produtos', stats.total_produtos if stats else 0, (stats.alertas_estoque if stats else 0) ~ ' estoque baixo', 'fa-box', 'success', 'text-warning'),
+            ('Pedidos', stats.total_pedidos if stats else 0, (stats.pedidos_recentes if stats else 0) ~ ' últimos 7 dias', 'fa-cart-shopping', 'info', 'text-muted'),
+            ('Receita Total', 'R$ ' ~ "%.2f"|format(stats.receita_total if stats else 0), 'pedidos confirmados', 'fa-dollar-sign', 'warning', 'text-muted'),
+        ] %}
+        {% for rotulo, valor, detalhe, icone, cor, detalhe_classe in cards %}
         <div class="col-md-3 col-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-2 p-md-3">
                     <div class="d-flex align-items-center">
-                        <div class="flex-shrink-0 bg-primary bg-opacity-10 p-3 rounded">
-                            <i class="fa-solid fa-users fa-2x text-primary"></i>
+                        <div class="flex-shrink-0 bg-{{ cor }} bg-opacity-10 p-2 p-md-3 rounded d-none d-sm-block">
+                            <i class="fa-solid {{ icone }} fa-lg text-{{ cor }}"></i>
                         </div>
-                        <div class="flex-grow-1 ms-3">
-                            <h6 class="text-muted mb-1">Usuários</h6>
-                            <h3 class="mb-0">{{ stats.total_usuarios if stats else 0 }}</h3>
-                            <small class="text-success">{{ stats.usuarios_ativos if stats else 0 }} ativos</small>
+                        <div class="flex-grow-1 ms-sm-3 text-break">
+                            <h6 class="text-muted mb-1 small">{{ rotulo }}</h6>
+                            <h3 class="mb-0 fs-5">{{ valor }}</h3>
+                            <small class="{{ detalhe_classe }}">{{ detalhe }}</small>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-md-3 col-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-shrink-0 bg-success bg-opacity-10 p-3 rounded">
-                            <i class="fa-solid fa-box fa-2x text-success"></i>
-                        </div>
-                        <div class="flex-grow-1 ms-3">
-                            <h6 class="text-muted mb-1">Produtos</h6>
-                            <h3 class="mb-0">{{ stats.total_produtos if stats else 0 }}</h3>
-                            <small class="text-warning">{{ stats.alertas_estoque if stats else 0 }} estoque baixo</small>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3 col-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-shrink-0 bg-info bg-opacity-10 p-3 rounded">
-                            <i class="fa-solid fa-cart-shopping fa-2x text-info"></i>
-                        </div>
-                        <div class="flex-grow-1 ms-3">
-                            <h6 class="text-muted mb-1">Pedidos</h6>
-                            <h3 class="mb-0">{{ stats.total_pedidos if stats else 0 }}</h3>
-                            <small>{{ stats.pedidos_recentes if stats else 0 }} últimos 7 dias</small>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3 col-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-shrink-0 bg-warning bg-opacity-10 p-3 rounded">
-                            <i class="fa-solid fa-dollar-sign fa-2x text-warning"></i>
-                        </div>
-                        <div class="flex-grow-1 ms-3">
-                            <h6 class="text-muted mb-1">Receita Total</h6>
-                            <h3 class="mb-0">R$ {{ "%.2f"|format(stats.receita_total if stats else 0) }}</h3>
-                            <small>pedidos confirmados</small>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        {% endfor %}
     </div>
 
     <!-- Linha 2: Últimos pedidos e Produtos estoque baixo -->
     <div class="row g-3">
         <div class="col-lg-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white fw-bold">
-                    <i class="fa-solid fa-clock me-2"></i>Últimos Pedidos
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                    <span><i class="fa-solid fa-clock me-2"></i>Últimos Pedidos</span>
+                    <a href="{{ url_for('admin.pedidos') }}" class="btn btn-sm btn-outline-primary">Ver todos</a>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
                                     <th>Pedido</th>
@@ -95,7 +57,26 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr><td colspan="4" class="text-center text-muted py-3">Carregar via API</td></tr>
+                                {% for p in ultimos_pedidos %}
+                                <tr>
+                                    <td><a href="{{ url_for('admin.detalhe_pedido', pedido_id=p.id) }}">#{{ p.numero_pedido }}</a></td>
+                                    <td>{{ p.usuario.nome if p.usuario else 'Cliente' }}</td>
+                                    <td class="text-nowrap">R$ {{ "%.2f"|format(p.total) }}</td>
+                                    <td>
+                                        {% set status_class = {
+                                            'pendente': 'warning',
+                                            'confirmado': 'info',
+                                            'processando': 'info',
+                                            'enviado': 'primary',
+                                            'entregue': 'success',
+                                            'cancelado': 'danger'
+                                        } %}
+                                        <span class="badge bg-{{ status_class.get(p.status, 'secondary') }}">{{ p.status|capitalize }}</span>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="4" class="text-center text-muted py-3">Nenhum pedido ainda. Quando a primeira venda cair, ela aparece aqui. 🛒</td></tr>
+                                {% endfor %}
                             </tbody>
                         </table>
                     </div>
@@ -103,17 +84,27 @@
             </div>
         </div>
         <div class="col-lg-6">
-            <div class="card border-0 shadow-sm">
+            <div class="card border-0 shadow-sm h-100">
                 <div class="card-header bg-white fw-bold">
                     <i class="fa-solid fa-exclamation-triangle me-2 text-warning"></i>Estoque Baixo
                 </div>
                 <div class="card-body p-0">
                     <div class="list-group list-group-flush">
-                        <div class="list-group-item text-center text-muted">Carregar via API</div>
+                        {% for produto in produtos_baixo %}
+                        <a href="{{ url_for('admin.editar_produto', produto_id=produto.id) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">
+                            <span class="text-break">
+                                {{ produto.nome }}<br>
+                                <small class="text-muted">{{ produto.sku }}</small>
+                            </span>
+                            <span class="badge bg-danger flex-shrink-0">{{ produto.estoque }} / mín. {{ produto.estoque_minimo }}</span>
+                        </a>
+                        {% else %}
+                        <div class="list-group-item text-center text-success py-3">Nenhum produto com estoque baixo! 🎉</div>
+                        {% endfor %}
                     </div>
                 </div>
                 <div class="card-footer bg-white">
-                    <a href="/admin/produtos/estoque-baixo" class="btn btn-sm btn-outline-warning">Ver todos</a>
+                    <a href="{{ url_for('admin.produtos_estoque_baixo') }}" class="btn btn-sm btn-outline-warning">Ver todos</a>
                 </div>
             </div>
         </div>

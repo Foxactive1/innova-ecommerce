@@ -2,6 +2,7 @@
 {% block title %}{{ 'Editar' if cupom else 'Novo' }} Cupom - Admin{% endblock %}
 {% block content %}
 <div class="container py-4">
+    {% include "admin/_nav.html" %}
   <a href="{{ url_for('admin.cupons') }}" class="text-decoration-none small">← Voltar aos cupons</a>
   <h1 class="h3 mt-2 mb-4">{{ 'Editar' if cupom else 'Novo' }} Cupom</h1>
   <form method="post" class="card border-0 shadow-sm"><div class="card-body">
