@@ -51,7 +51,7 @@ class Produto(BaseModel):
 
     @property
     def estoque_baixo(self):
-        return self.estoque <= self.estoque_minimo
+        return (self.estoque or 0) <= (self.estoque_minimo or 0)
 
     @property
     def imagem_principal(self):
