@@ -59,7 +59,7 @@
                             <tbody>
                                 {% for p in ultimos_pedidos %}
                                 <tr>
-                                    <td><a href="{{ url_for('admin.detalhe_pedido', pedido_id=p.id) }}">#{{ p.numero_pedido }}</a></td>
+                                    <td class="text-break"><a href="{{ url_for('admin.detalhe_pedido', pedido_id=p.id) }}">#{{ p.numero_pedido }}</a></td>
                                     <td>{{ p.usuario.nome if p.usuario else 'Cliente' }}</td>
                                     <td class="text-nowrap">R$ {{ "%.2f"|format(p.total) }}</td>
                                     <td>
