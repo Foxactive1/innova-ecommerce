@@ -22,7 +22,7 @@
                 <div class="card-header bg-white fw-bold">Produtos Mais Vendidos</div>
                 <div class="card-body p-0">
                     <ul class="list-group list-group-flush">
-                        {% for p in relatorios.produtos_populares if relatorios else [] %}
+                        {% for p in (relatorios.produtos_populares if relatorios else []) %}
                         <li class="list-group-item d-flex justify-content-between">{{ p.nome }} <span class="badge bg-primary">{{ p.quantidade }}</span></li>
                         {% else %}
                         <li class="list-group-item text-muted">Nenhum dado</li>

@@ -690,3 +690,10 @@ footer{margin-top:auto}footer a:hover{color:#7de3cf!important}#cartBadge{font-si
 :focus-visible{outline:3px solid rgba(21,155,135,.45);outline-offset:3px}
 @media(max-width:575.98px){.product-card-media{height:155px;padding:.8rem}.product-card .card-body{padding:.85rem}.product-card-title{font-size:.9rem}.product-card-price{font-size:1.05rem}.product-card-tag{font-size:.58rem}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Menu do painel administrativo: o .nav-link global é branco (header da loja),
+   então os itens inativos precisam de cor própria sobre fundo claro. */
+.admin-nav .nav-link{color:#1f3a5f;background:#e8eef7;font-weight:600;white-space:nowrap}
+.admin-nav .nav-link:hover{color:#0b2a4a;background:#d7e3f2}
+.admin-nav .nav-link.active{color:#fff;background:#0d6efd}
+.admin-nav .nav-link.text-danger{color:#b02a37!important;background:#fbe9eb}

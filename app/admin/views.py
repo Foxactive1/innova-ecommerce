@@ -360,11 +360,31 @@ def relatorios():
         Pedido.status_pagamento == 'pago'
     ).first()
     
+    from app.models.pedido_item import PedidoItem
+
+    populares = (
+        db.session.query(
+            Produto.nome,
+            func.sum(PedidoItem.quantidade).label('quantidade'),
+        )
+        .join(PedidoItem, PedidoItem.produto_id == Produto.id)
+        .join(Pedido, Pedido.id == PedidoItem.pedido_id)
+        .filter(Pedido.status_pagamento.in_(['pago', 'confirmado']))
+        .group_by(Produto.nome)
+        .order_by(func.sum(PedidoItem.quantidade).desc())
+        .limit(10)
+        .all()
+    )
+
     relatorios = {
         'vendas_mes': {
             'quantidade': vendas_mes[0] or 0,
             'valor': float(vendas_mes[1] or 0)
-        }
+        },
+        'produtos_populares': [
+            {'nome': nome, 'quantidade': int(quantidade or 0)}
+            for nome, quantidade in populares
+        ],
     }
     
     return render_template('admin/relatorios.html', relatorios=relatorios)

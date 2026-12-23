@@ -371,3 +371,25 @@ def test_dashboard_renderiza_pedidos_estoque_baixo_e_menu(app, client):
     for caminho in ("/admin/produtos", "/admin/pedidos", "/admin/usuarios"):
         html = client.get(caminho).get_data(as_text=True)
         assert 'aria-label="Navegação administrativa"' in html, caminho
+
+
+def test_todas_paginas_admin_respondem(app, client):
+    """Nenhuma tela do painel pode retornar 500 para o admin logado."""
+    _login_admin(app, client)
+    categoria_id = _categoria(app)
+    with app.app_context():
+        produto = Produto(nome="Fone", sku="FONE-1", preco=Decimal("99.90"),
+                          estoque=1, estoque_minimo=5, categoria_id=categoria_id,
+                          slug="fone", ativo=True)
+        db.session.add(produto)
+        db.session.commit()
+        produto_id = produto.id
+    for path in ["/admin/", "/admin/produtos", "/admin/produtos/novo",
+                 f"/admin/produtos/editar/{produto_id}", "/admin/categorias",
+                 "/admin/categorias/nova", f"/admin/categorias/editar/{categoria_id}",
+                 "/admin/pedidos", "/admin/cupons", "/admin/cupons/novo",
+                 "/admin/usuarios", "/admin/usuarios/novo",
+                 "/admin/produtos/estoque-baixo", "/admin/relatorios",
+                 "/admin/configuracoes"]:
+        response = client.get(path)
+        assert response.status_code == 200, f"{path} -> {response.status_code}"
