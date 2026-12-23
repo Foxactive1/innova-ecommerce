@@ -393,3 +393,18 @@ def test_todas_paginas_admin_respondem(app, client):
                  "/admin/configuracoes"]:
         response = client.get(path)
         assert response.status_code == 200, f"{path} -> {response.status_code}"
+
+
+def test_admin_produtos_com_campos_nulos_do_sql(app, client):
+    """Produtos inseridos via SQL podem ter estoque_minimo/ativo NULL."""
+    _login_admin(app, client)
+    categoria_id = _categoria(app)
+    with app.app_context():
+        produto = Produto(nome="Legado SQL", sku="LEGADO-1", preco=Decimal("10.00"),
+                          estoque=3, estoque_minimo=None, categoria_id=categoria_id,
+                          slug="legado-sql", ativo=None, destaque=None)
+        db.session.add(produto)
+        db.session.commit()
+    response = client.get("/admin/produtos")
+    assert response.status_code == 200
+    assert "Legado SQL" in response.get_data(as_text=True)
