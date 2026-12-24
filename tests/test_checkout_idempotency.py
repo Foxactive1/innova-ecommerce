@@ -262,3 +262,31 @@ def test_timeout_na_criacao_da_cobranca_e_inconclusivo(app, monkeypatch):
     with app.app_context():
         with pytest.raises(AsaasInconclusiveError):
             AsaasService.criar_cobranca_hospedada(PedidoFake(), usuario=None)
+
+
+def test_checkout_documento_invalido_nao_grava_no_cadastro(app, client, monkeypatch):
+    """CPF malformado não fica salvo: a nova tentativa pode corrigir."""
+    headers, _ = _setup(app)
+    _gateway_ok(monkeypatch)
+    response = client.post(
+        "/api/pedidos/checkout",
+        headers={**headers, "Idempotency-Key": "checkout-doc-invalido-1"},
+        json={"endereco_entrega": ENDERECO, "cpf_cnpj": "1234567890"},
+    )
+    assert response.status_code == 201
+    with app.app_context():
+        assert Usuario.query.first().cpf is None
+
+
+def test_checkout_documento_numerico_nao_quebra_e_grava(app, client, monkeypatch):
+    """cpf_cnpj numérico no JSON não vira 500 e é gravado normalizado."""
+    headers, _ = _setup(app)
+    _gateway_ok(monkeypatch)
+    response = client.post(
+        "/api/pedidos/checkout",
+        headers={**headers, "Idempotency-Key": "checkout-doc-numerico-1"},
+        json={"endereco_entrega": ENDERECO, "cpf_cnpj": 12345678901},
+    )
+    assert response.status_code == 201
+    with app.app_context():
+        assert Usuario.query.first().cpf == "12345678901"

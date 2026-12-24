@@ -199,3 +199,22 @@ def test_etiqueta_documento_informado_no_admin(app, client, monkeypatch):
         pedido = db.session.get(Pedido, pedido_id)
         assert pedido.etiqueta_id == "etq-123"
         assert pedido.usuario.cpf == "12345678901"
+
+
+def test_etiqueta_documento_invalido_no_admin_nao_grava(app, client, monkeypatch):
+    """Documento com tamanho inválido não é gravado nem chama a API."""
+    _configurar(app)
+    _admin_logado(app, client)
+    pedido_id = _pedido(app, cpf=None)
+    chamadas = []
+    _mock_fluxo(monkeypatch, chamadas)
+    token = re.search(r'name="csrf_token" value="([^"]+)"',
+                      client.get("/admin/produtos").get_data(as_text=True)).group(1)
+    response = client.post(f"/admin/pedidos/{pedido_id}/etiqueta", data={
+        "csrf_token": token, "documento_destinatario": "1234567890"})
+    assert response.status_code == 302
+    assert chamadas == []
+    with app.app_context():
+        pedido = db.session.get(Pedido, pedido_id)
+        assert pedido.etiqueta_id is None
+        assert pedido.usuario.cpf is None

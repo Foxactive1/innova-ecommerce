@@ -80,8 +80,11 @@ def _concluir_checkout(pedido, usuario, cpf_cnpj, *, novo):
 
     # O documento informado no checkout fica no cadastro: a etiqueta de
     # envio exige o documento do destinatário.
-    documento = re.sub(r"\D", "", cpf_cnpj or "")
-    if documento and not usuario.cpf:
+    # Só persiste documento com tamanho válido (11/14 dígitos): gravar um
+    # documento malformado travaria a nova tentativa, pois o Asaas prefere
+    # usuario.cpf ao valor corrigido do checkout. str() aceita JSON numérico.
+    documento = re.sub(r"\D", "", str(cpf_cnpj or ""))
+    if len(documento) in (11, 14) and not usuario.cpf:
         usuario.cpf = documento
         db.session.commit()
 
