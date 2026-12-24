@@ -955,6 +955,12 @@ def gerar_etiqueta_admin(pedido_id):
     # pode informá-lo aqui e ele fica gravado no cadastro.
     import re as _re
     documento = _re.sub(r'\D', '', request.form.get('documento_destinatario') or '')
+    if documento and len(documento) not in (11, 14):
+        # Não grava documento inválido: gravado, o campo some da tela e
+        # não há como corrigir por este fluxo.
+        flash('Documento do destinatário inválido: informe CPF (11 dígitos) '
+              'ou CNPJ (14 dígitos).', 'warning')
+        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
     if documento and pedido.usuario and not pedido.usuario.cpf:
         pedido.usuario.cpf = documento
         db.session.commit()
