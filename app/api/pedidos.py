@@ -78,6 +78,13 @@ def _concluir_checkout(pedido, usuario, cpf_cnpj, *, novo):
     if pedido.transacao_id and pedido.checkout_invoice_url:
         return _resposta_checkout(pedido, replay=not novo, status_code=201 if novo else 200)
 
+    # O documento informado no checkout fica no cadastro: a etiqueta de
+    # envio exige o documento do destinatário.
+    documento = re.sub(r"\D", "", cpf_cnpj or "")
+    if documento and not usuario.cpf:
+        usuario.cpf = documento
+        db.session.commit()
+
     try:
         cobranca = AsaasService.criar_cobranca_hospedada(
             pedido, usuario, cpf_cnpj=cpf_cnpj

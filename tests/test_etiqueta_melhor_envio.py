@@ -56,11 +56,11 @@ def _admin_logado(app, client):
         "senha": "SenhaForte123"}).status_code == 302
 
 
-def _pedido(app, status_pagamento="pago", servico="1"):
+def _pedido(app, status_pagamento="pago", servico="1", cpf="12345678901"):
     with app.app_context():
         categoria = Categoria(nome="Moda", slug="moda-etiqueta")
         cliente = Usuario(nome="Cliente", email="cliente@example.test",
-                          telefone="11988887777", cpf="12345678901",
+                          telefone="11988887777", cpf=cpf,
                           ativo=True, email_verificado=True)
         cliente.set_senha("SenhaForte123")
         db.session.add_all([categoria, cliente])
@@ -181,3 +181,21 @@ def test_atualizar_rastreio_entregue(app, client, monkeypatch):
         assert pedido.status == "entregue"
         assert pedido.data_entrega is not None
         assert pedido.codigo_rastreio == "AA123456789BR"
+
+
+def test_etiqueta_documento_informado_no_admin(app, client, monkeypatch):
+    """Cliente sem CPF salvo: admin informa no formulário e fica gravado."""
+    _configurar(app)
+    _admin_logado(app, client)
+    pedido_id = _pedido(app, cpf=None)
+    chamadas = []
+    _mock_fluxo(monkeypatch, chamadas)
+    token = re.search(r'name="csrf_token" value="([^"]+)"',
+                      client.get("/admin/produtos").get_data(as_text=True)).group(1)
+    response = client.post(f"/admin/pedidos/{pedido_id}/etiqueta", data={
+        "csrf_token": token, "documento_destinatario": "123.456.789-01"})
+    assert response.status_code == 302
+    with app.app_context():
+        pedido = db.session.get(Pedido, pedido_id)
+        assert pedido.etiqueta_id == "etq-123"
+        assert pedido.usuario.cpf == "12345678901"

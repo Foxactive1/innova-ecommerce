@@ -951,6 +951,13 @@ def gerar_etiqueta_admin(pedido_id):
     if pedido.status_pagamento not in ('pago', 'confirmado'):
         flash('Somente pedidos pagos podem gerar etiqueta.', 'warning')
         return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+    # Pedidos antigos podem não ter o documento do cliente salvo: o admin
+    # pode informá-lo aqui e ele fica gravado no cadastro.
+    import re as _re
+    documento = _re.sub(r'\D', '', request.form.get('documento_destinatario') or '')
+    if documento and pedido.usuario and not pedido.usuario.cpf:
+        pedido.usuario.cpf = documento
+        db.session.commit()
     try:
         etiqueta_id = MelhorEnvioService.adicionar_carrinho(pedido)
         MelhorEnvioService.comprar_etiqueta(etiqueta_id)
