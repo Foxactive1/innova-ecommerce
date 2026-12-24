@@ -1,8 +1,7 @@
-# Frete via Melhor Envio (cotação)
+# Frete via Melhor Envio (cotação e etiqueta)
 
 O checkout cota frete real (Correios PAC/SEDEX e outras transportadoras) pela
-API do Melhor Envio. Nesta etapa é **só cotação**: a etiqueta ainda é comprada
-manualmente no painel do Melhor Envio. Se a cotação estiver desligada ou
+API do Melhor Envio. Se a cotação estiver desligada ou
 falhar, o checkout usa o frete fixo configurável (`frete.valor_fixo` no admin)
 e nunca quebra. A opção **Retirada na loja** (grátis) aparece sempre, salvo
 `MELHOR_ENVIO_RETIRADA=false`. A regra de frete grátis acima de
@@ -52,5 +51,49 @@ divergir do custo real da etiqueta.
   pedido; valor enviado pelo navegador é ignorado.
 - Falha/timeout da API (8s) ou opção escolhida indisponível: cai para a
   entrega padrão fixa e registra o ocorrido no log.
-- Sem compra de etiqueta, rastreio automático ou cálculo de embalagem
-  combinada nesta etapa; cada item é cotado com suas dimensões.
+- Sem rastreio automático por webhook nesta etapa (botão manual no admin)
+  nem cálculo de embalagem combinada; a etiqueta usa um volume consolidado
+  (maiores dimensões, peso somado).
+
+
+## Etiqueta (compra, geração, impressão e rastreio)
+
+No detalhe de um pedido **pago** com entrega Melhor Envio, o admin tem o
+botão **Gerar etiqueta**: a loja insere o envio no carrinho
+(`POST /api/v2/me/cart`), compra debitando a Melhor Carteira
+(`POST /api/v2/me/shipment/checkout`), gera
+(`POST /api/v2/me/shipment/generate`), obtém o link privado de impressão
+(`POST /api/v2/me/shipment/print`) e consulta o rastreio
+(`POST /api/v2/me/shipment/tracking`). Contratos conforme
+<https://docs.melhorenvio.com.br/reference/inserir-fretes-no-carrinho> e
+páginas vizinhas de compra/geração/impressão/rastreio. Segundo clique não
+compra de novo (idempotência por `etiqueta_id`).
+
+Pré-requisitos:
+
+1. **Migration antes do merge/deploy** (banco existente):
+   `migrations/manual/20261223_add_etiqueta_melhor_envio.sql` no Neon —
+   o código novo seleciona as colunas novas e quebra sem elas.
+2. Token com escopos extras além de `shipping-calculate`: `cart-write`,
+   `shipping-checkout`, `shipping-generate`, `shipping-print`,
+   `shipping-tracking` (gere um token novo com todos e troque no Render).
+3. **Saldo na Melhor Carteira** suficiente; em produção, conta verificada.
+4. Remetente completo nas variáveis `MELHOR_ENVIO_REMETENTE_*` (nome,
+   documento CPF/CNPJ, e-mail, telefone, logradouro, número, bairro,
+   cidade, UF; CEP reusa `MELHOR_ENVIO_CEP_ORIGEM`).
+5. Destinatário precisa de nome, documento (CPF), telefone e endereço
+   completo no cadastro — sem isso a geração recusa com a lista do que falta.
+
+Fiscal: com `MELHOR_ENVIO_DECLARACAO_CONTEUDO=true` (padrão), o envio vai
+como **não comercial** (declaração de conteúdo, sem `invoice.key`,
+`state_register=ISENTO`). Envio comercial exige chave de NF-e e inscrição
+estadual — ainda não há campo de NF-e no pedido; não use declaração para
+venda comercial sem validar a regra da transportadora/UF.
+
+Incertezas de contrato: as páginas de referência não renderizam exemplos
+de resposta de checkout/generate/print/tracking; os parsers aceitam os
+formatos documentados por SDKs (`{url}` na impressão, mapa por id no
+rastreio) e variações. O Sandbox do Melhor Envio tem instabilidade
+conhecida na rota do carrinho (relatos na comunidade oficial); se a
+homologação falhar com HTTP 500 em `/me/cart` com payload válido, valide
+em produção com valor baixo ou abra chamado com o payload (sem token).

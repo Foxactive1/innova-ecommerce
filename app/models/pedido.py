@@ -21,6 +21,10 @@ class Pedido(BaseModel):
     tipo_frete = db.Column(db.String(100))
     frete_servico_id = db.Column(db.String(50))
     prazo_entrega_dias = db.Column(db.Integer)
+    etiqueta_id = db.Column(db.String(100))
+    codigo_rastreio = db.Column(db.String(100))
+    etiqueta_status = db.Column(db.String(50))
+    etiqueta_url = db.Column(db.String(500))
     prazo_entrega = db.Column(db.Integer)
     codigo_rastreamento = db.Column(db.String(100))
     data_envio = db.Column(db.DateTime)
@@ -79,6 +83,10 @@ class Pedido(BaseModel):
             'tipo_frete': self.tipo_frete,
             'frete_servico_id': self.frete_servico_id,
             'prazo_entrega_dias': self.prazo_entrega_dias,
+            'etiqueta_id': self.etiqueta_id,
+            'codigo_rastreio': self.codigo_rastreio or self.codigo_rastreamento,
+            'etiqueta_status': self.etiqueta_status,
+            'etiqueta_url': self.etiqueta_url,
             'total': float(self.total),
             'quantidade_itens': self.quantidade_itens,
             'data_envio': self.data_envio.isoformat() if self.data_envio else None,
