@@ -13,6 +13,7 @@ from app.services.admin_service import AdminService
 from app.services.produto_service import ProdutoService
 from app.services.pedido_service import PedidoService
 from app.services.asaas_service import AsaasError, AsaasService
+from app.services.melhor_envio_service import MelhorEnvioError, MelhorEnvioService
 from app.extensions import db, limiter
 from app.services.auth_service import AuthService
 from app.models.usuario import Usuario
@@ -934,4 +935,79 @@ def atualizar_status_pedido_admin(pedido_id):
     ))
     db.session.commit()
     flash(f'Status do pedido {pedido.numero_pedido} alterado para {novo_status}.', 'success')
+    return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+
+
+# =========================================================
+# PEDIDOS — ETIQUETA MELHOR ENVIO
+# =========================================================
+@admin_bp.route('/pedidos/<int:pedido_id>/etiqueta', methods=['POST'])
+@admin_required
+def gerar_etiqueta_admin(pedido_id):
+    pedido = Pedido.query.filter_by(id=pedido_id).with_for_update().first() or abort(404)
+    if pedido.etiqueta_id:
+        flash('Este pedido já possui etiqueta; compra não repetida.', 'info')
+        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+    if pedido.status_pagamento not in ('pago', 'confirmado'):
+        flash('Somente pedidos pagos podem gerar etiqueta.', 'warning')
+        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+    try:
+        etiqueta_id = MelhorEnvioService.adicionar_carrinho(pedido)
+        MelhorEnvioService.comprar_etiqueta(etiqueta_id)
+        MelhorEnvioService.gerar_etiqueta(etiqueta_id)
+        url = MelhorEnvioService.link_impressao(etiqueta_id)
+        rastreio = {}
+        try:
+            rastreio = MelhorEnvioService.rastreio(etiqueta_id)
+        except MelhorEnvioError:
+            pass  # rastreio pode demorar a existir; botão atualiza depois
+    except MelhorEnvioError as exc:
+        db.session.rollback()
+        flash(f'Não foi possível gerar a etiqueta: {exc}', 'danger')
+        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+    pedido.etiqueta_id = etiqueta_id
+    pedido.etiqueta_url = url
+    pedido.etiqueta_status = rastreio.get('status') or 'generated'
+    if rastreio.get('codigo_rastreio'):
+        pedido.codigo_rastreio = rastreio['codigo_rastreio']
+        pedido.codigo_rastreamento = rastreio['codigo_rastreio']
+    if pedido.status in ('pendente', 'confirmado'):
+        anterior = pedido.status
+        pedido.status = 'processando'
+        db.session.add(LogPedido(
+            pedido_id=pedido.id, status_anterior=anterior,
+            status_novo='processando',
+            observacao='Etiqueta Melhor Envio gerada pelo administrador.',
+            usuario_id=session.get('admin_user_id'),
+        ))
+    db.session.commit()
+    flash('Etiqueta gerada. Baixe o PDF, imprima e poste o pacote.', 'success')
+    return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+
+
+@admin_bp.route('/pedidos/<int:pedido_id>/rastreio', methods=['POST'])
+@admin_required
+def atualizar_rastreio_admin(pedido_id):
+    pedido = Pedido.query.filter_by(id=pedido_id).with_for_update().first() or abort(404)
+    if not pedido.etiqueta_id:
+        flash('Este pedido ainda não possui etiqueta.', 'warning')
+        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+    try:
+        rastreio = MelhorEnvioService.rastreio(pedido.etiqueta_id)
+    except MelhorEnvioError as exc:
+        db.session.rollback()
+        flash(f'Não foi possível atualizar o rastreio: {exc}', 'danger')
+        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+    pedido.etiqueta_status = rastreio['status']
+    if rastreio.get('codigo_rastreio'):
+        pedido.codigo_rastreio = rastreio['codigo_rastreio']
+        pedido.codigo_rastreamento = rastreio['codigo_rastreio']
+    if rastreio['status'] == 'posted' and pedido.status != 'entregue':
+        pedido.status = 'enviado'
+        pedido.data_envio = pedido.data_envio or datetime.now(timezone.utc)
+    elif rastreio['status'] == 'delivered':
+        pedido.status = 'entregue'
+        pedido.data_entrega = pedido.data_entrega or datetime.now(timezone.utc)
+    db.session.commit()
+    flash(f"Rastreio atualizado: {rastreio['status']}.", 'success')
     return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))

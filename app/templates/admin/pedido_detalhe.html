@@ -91,6 +91,28 @@
             </div>
             {% endif %}
             <div class="card border-0 shadow-sm mt-3">
+                <div class="card-header bg-white fw-semibold">Etiqueta Melhor Envio</div>
+                <div class="card-body">
+                    {% if pedido.etiqueta_id %}
+                    <p class="mb-1"><strong>Status:</strong> {{ pedido.etiqueta_status or '—' }}</p>
+                    <p class="mb-2"><strong>Rastreio:</strong> {{ pedido.codigo_rastreio or 'aguardando postagem' }}</p>
+                    {% if pedido.etiqueta_url %}<a class="btn btn-primary w-100 mb-2" href="{{ pedido.etiqueta_url }}" target="_blank" rel="noopener"><i class="fa-solid fa-print me-1"></i>Baixar etiqueta (PDF)</a>{% endif %}
+                    <form method="post" action="{{ url_for('admin.atualizar_rastreio_admin', pedido_id=pedido.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-outline-secondary w-100" type="submit">Atualizar rastreio</button>
+                    </form>
+                    {% elif pedido.status_pagamento in ['pago','confirmado'] and pedido.frete_servico_id and pedido.frete_servico_id.isdigit() %}
+                    <form method="post" action="{{ url_for('admin.gerar_etiqueta_admin', pedido_id=pedido.id) }}" onsubmit="return confirm('Comprar e gerar a etiqueta deste pedido no Melhor Envio? O valor será debitado da Melhor Carteira.');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-primary w-100" type="submit"><i class="fa-solid fa-tag me-1"></i>Gerar etiqueta</button>
+                    </form>
+                    <p class="small text-muted mt-2 mb-0">Compra debita o saldo da Melhor Carteira. Confira peso/dimensões dos produtos antes.</p>
+                    {% else %}
+                    <p class="small text-muted mb-0">Disponível para pedido pago com entrega Melhor Envio (retirada/frete padrão não geram etiqueta).</p>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card border-0 shadow-sm mt-3">
                 <div class="card-header bg-white fw-semibold">Entrega</div>
                 <div class="card-body">
                     {% set endereco = pedido.endereco_entrega or {} %}
