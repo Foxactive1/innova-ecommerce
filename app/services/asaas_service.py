@@ -55,12 +55,29 @@ class AsaasService:
             error = AsaasInconclusiveError if inconclusive else AsaasError
             raise error("Não foi possível comunicar com o gateway.") from exc
         if not response.ok:
+            # O Asaas devolve {"errors": [{"code", "description"}]}: registrar
+            # e, em erro de validação (400), mostrar a descrição ao usuário
+            # em vez da mensagem genérica — sem isso o diagnóstico é cego.
+            descricao = ""
+            try:
+                erros = (response.json() or {}).get("errors") or []
+                descricao = "; ".join(
+                    str(erro.get("description") or erro.get("code") or "")
+                    for erro in erros if isinstance(erro, dict)
+                ).strip("; ")
+            except ValueError:
+                pass
             current_app.logger.error(
-                "Asaas retornou HTTP %s ao executar %s.", response.status_code, path
+                "Asaas retornou HTTP %s ao executar %s: %s",
+                response.status_code, path, descricao or "(sem detalhe)",
             )
             if inconclusive and response.status_code >= 500:
                 raise AsaasInconclusiveError(
                     "O gateway não respondeu de forma conclusiva."
+                )
+            if response.status_code == 400 and descricao:
+                raise AsaasValidationError(
+                    f"O gateway recusou o pagamento: {descricao}"
                 )
             raise AsaasError("O gateway não conseguiu iniciar o pagamento.")
         try:

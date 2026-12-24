@@ -290,3 +290,26 @@ def test_checkout_documento_numerico_nao_quebra_e_grava(app, client, monkeypatch
     assert response.status_code == 201
     with app.app_context():
         assert Usuario.query.first().cpf == "12345678901"
+
+
+def test_asaas_400_mostra_descricao_do_gateway(app, monkeypatch):
+    """Erro de validação do Asaas chega ao usuário com a descrição real."""
+    import requests as _requests
+    from app.services.asaas_service import AsaasService, AsaasValidationError
+
+    class _Resp:
+        ok = False
+        status_code = 400
+
+        def json(self):
+            return {"errors": [{"code": "invalid_cpfCnpj",
+                                "description": "CPF/CNPJ inválido"}]}
+
+    monkeypatch.setattr(_requests, "request", lambda *a, **k: _Resp())
+    with app.app_context():
+        app.config["ASAAS_API_KEY"] = "chave-teste"
+        try:
+            AsaasService._request("POST", "/customers", payload={})
+            raise AssertionError("deveria ter levantado")
+        except AsaasValidationError as exc:
+            assert "CPF/CNPJ inválido" in str(exc)
