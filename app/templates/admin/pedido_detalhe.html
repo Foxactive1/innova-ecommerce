@@ -104,6 +104,13 @@
                     {% elif pedido.status_pagamento in ['pago','confirmado'] and pedido.frete_servico_id and pedido.frete_servico_id.isdigit() %}
                     <form method="post" action="{{ url_for('admin.gerar_etiqueta_admin', pedido_id=pedido.id) }}" onsubmit="return confirm('Comprar e gerar a etiqueta deste pedido no Melhor Envio? O valor será debitado da Melhor Carteira.');">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        {% if not pedido.usuario or not pedido.usuario.cpf %}
+                        <div class="mb-2">
+                            <label class="form-label" for="documentoDestinatario">CPF/CNPJ do destinatário</label>
+                            <input class="form-control" id="documentoDestinatario" name="documento_destinatario" inputmode="numeric" placeholder="Somente números" required>
+                            <div class="form-text">O cliente não tem documento salvo; ele ficará gravado no cadastro.</div>
+                        </div>
+                        {% endif %}
                         <button class="btn btn-primary w-100" type="submit"><i class="fa-solid fa-tag me-1"></i>Gerar etiqueta</button>
                     </form>
                     <p class="small text-muted mt-2 mb-0">Compra debita o saldo da Melhor Carteira. Confira peso/dimensões dos produtos antes.</p>
