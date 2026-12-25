@@ -16,10 +16,12 @@ vendas reais: o gateway só é habilitado no fim do checklist.
    connection string (`postgresql://...?sslmode=require`).
 2. Guarde a URL só no painel da hospedagem (`DATABASE_URL`) — nunca no Git.
 3. Banco **novo**: as tabelas e dados iniciais são criados no boot pelo
-   `startCommand` (`create-db` + `seed-db`, idempotentes).
-4. Banco **existente com dados**: faça backup e aplique as migrations
-   manuais de `migrations/manual/` na ordem dos arquivos, antes do deploy.
-   `create_all` não altera tabelas existentes.
+   `startCommand` (`create-db` + `aplicar-migrations` + `seed-db`,
+   idempotentes).
+4. Banco **existente com dados**: nada manual — o boot aplica as migrations
+   pendentes de `migrations/manual/` automaticamente, antes do gunicorn
+   (ver `docs/migrations.md`). Backup continua recomendado antes de
+   migrations destrutivas, que exigem revisão.
 
 ## 2. Aplicação (Render)
 
@@ -54,7 +56,7 @@ vendas reais: o gateway só é habilitado no fim do checklist.
 > Path** `/api/health`; depois faça **Manual Deploy**:
 >
 > ```bash
-> PYTHONPATH=. flask --app run create-db && PYTHONPATH=. flask --app run seed-db && gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT run:app
+> PYTHONPATH=. flask --app run create-db && PYTHONPATH=. flask --app run aplicar-migrations && PYTHONPATH=. flask --app run seed-db && gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT run:app
 > ```
 
 5. Crie o administrador (interativo, pede e-mail/nome/senha): pelo shell do
@@ -110,4 +112,4 @@ vendas reais: o gateway só é habilitado no fim do checklist.
 - Aplicação: no Render, redeploy do commit anterior (a `main` é a fonte).
 - Gateway: `ASAAS_ENABLED=false` desliga novos checkouts sem derrubar a
   loja; pedidos já pagos continuam sendo atualizados pelo webhook.
-- Banco: restaure o backup do Neon; migrations manuais são aditivas.
+- Banco: restaure o backup do Neon; migrations são aditivas e idempotentes (docs/migrations.md).
