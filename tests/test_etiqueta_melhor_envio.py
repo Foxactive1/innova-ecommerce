@@ -56,7 +56,7 @@ def _admin_logado(app, client):
         "senha": "SenhaForte123"}).status_code == 302
 
 
-def _pedido(app, status_pagamento="pago", servico="1", cpf="12345678901"):
+def _pedido(app, status_pagamento="pago", servico="1", cpf="52998224725"):
     with app.app_context():
         categoria = Categoria(nome="Moda", slug="moda-etiqueta")
         cliente = Usuario(nome="Cliente", email="cliente@example.test",
@@ -193,12 +193,12 @@ def test_etiqueta_documento_informado_no_admin(app, client, monkeypatch):
     token = re.search(r'name="csrf_token" value="([^"]+)"',
                       client.get("/admin/produtos").get_data(as_text=True)).group(1)
     response = client.post(f"/admin/pedidos/{pedido_id}/etiqueta", data={
-        "csrf_token": token, "documento_destinatario": "123.456.789-01"})
+        "csrf_token": token, "documento_destinatario": "529.982.247-25"})
     assert response.status_code == 302
     with app.app_context():
         pedido = db.session.get(Pedido, pedido_id)
         assert pedido.etiqueta_id == "etq-123"
-        assert pedido.usuario.cpf == "12345678901"
+        assert pedido.usuario.cpf == "52998224725"
 
 
 def test_etiqueta_documento_invalido_no_admin_nao_grava(app, client, monkeypatch):

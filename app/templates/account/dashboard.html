@@ -35,8 +35,13 @@
                             <input type="email" class="form-control" id="email" readonly disabled>
                         </div>
                         <div class="mb-3">
-                            <label for="telefone" class="form-label">Telefone</label>
-                            <input type="tel" class="form-control" id="telefone">
+                            <label for="telefone" class="form-label">Telefone/WhatsApp (com DDD) *</label>
+                            <input type="tel" class="form-control" id="telefone" required inputmode="tel" autocomplete="tel" placeholder="(16) 99999-8888">
+                        </div>
+                        <div class="mb-3">
+                            <label for="cpfCnpj" class="form-label">CPF/CNPJ *</label>
+                            <input type="text" class="form-control" id="cpfCnpj" required inputmode="numeric" autocomplete="off" placeholder="Somente números">
+                            <div class="form-text">Necessário para pagamento e etiqueta de envio.</div>
                         </div>
                         <div class="mb-3">
                             <label for="dataNascimento" class="form-label">Data de nascimento</label>
@@ -75,6 +80,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("nome").value = user.nome || "";
         document.getElementById("email").value = user.email || "";
         document.getElementById("telefone").value = user.telefone || "";
+        document.getElementById("cpfCnpj").value = user.cpf || "";
         if (user.data_nascimento) document.getElementById("dataNascimento").value = user.data_nascimento;
     } catch (error) {
         showMessage(error.message, "danger");
@@ -88,6 +94,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 body: JSON.stringify({
                     nome: document.getElementById("nome").value.trim(),
                     telefone: document.getElementById("telefone").value.trim(),
+                    cpf_cnpj: document.getElementById("cpfCnpj").value.trim(),
                     data_nascimento: document.getElementById("dataNascimento").value || null
                 })
             });

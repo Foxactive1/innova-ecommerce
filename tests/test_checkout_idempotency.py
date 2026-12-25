@@ -23,11 +23,12 @@ ENDERECO = {"cep": "14400000", "logradouro": "Rua Teste", "numero": "1",
 CHAVE = "checkout-teste-0001"
 
 
-def _setup(app, email="comprador@example.test", sku="SKU-IDEMP-1"):
+def _setup(app, email="comprador@example.test", sku="SKU-IDEMP-1", cpf="52998224725"):
     app.config["ASAAS_ENABLED"] = True
     with app.app_context():
         usuario = Usuario(nome="Comprador", email=email, ativo=True,
-                          email_verificado=True)
+                          email_verificado=True, telefone="16999998888",
+                          cpf=cpf)
         usuario.set_senha("SenhaForte123")
         categoria = Categoria(nome=f"Categoria {sku}", slug=f"cat-{sku.lower()}")
         db.session.add_all([usuario, categoria])
@@ -205,7 +206,7 @@ def test_chave_invalida_e_recusada_e_sem_chave_continua_funcionando(app, client,
 
 def test_mesma_chave_em_usuarios_diferentes_nao_colide(app, client, monkeypatch):
     headers1, _ = _setup(app)
-    headers2, _ = _setup(app, email="outro@example.test", sku="SKU-IDEMP-2")
+    headers2, _ = _setup(app, email="outro@example.test", sku="SKU-IDEMP-2", cpf="11144477735")
     _gateway_ok(monkeypatch)
 
     primeira = _checkout(client, headers1)
@@ -267,7 +268,7 @@ def test_timeout_na_criacao_da_cobranca_e_inconclusivo(app, monkeypatch):
 
 def test_checkout_documento_invalido_nao_grava_no_cadastro(app, client, monkeypatch):
     """CPF malformado não fica salvo: a nova tentativa pode corrigir."""
-    headers, _ = _setup(app)
+    headers, _ = _setup(app, cpf=None)
     _gateway_ok(monkeypatch)
     response = client.post(
         "/api/pedidos/checkout",
@@ -275,24 +276,26 @@ def test_checkout_documento_invalido_nao_grava_no_cadastro(app, client, monkeypa
         json={"endereco_entrega": ENDERECO, "frete_servico_id": "padrao",
               "cpf_cnpj": "1234567890"},
     )
-    assert response.status_code == 201
+    # Novo contrato: entrega sem documento válido é recusada antes de
+    # criar pedido, e nada fica gravado no cadastro.
+    assert response.status_code == 400
     with app.app_context():
         assert Usuario.query.first().cpf is None
 
 
 def test_checkout_documento_numerico_nao_quebra_e_grava(app, client, monkeypatch):
     """cpf_cnpj numérico no JSON não vira 500 e é gravado normalizado."""
-    headers, _ = _setup(app)
+    headers, _ = _setup(app, cpf=None)
     _gateway_ok(monkeypatch)
     response = client.post(
         "/api/pedidos/checkout",
         headers={**headers, "Idempotency-Key": "checkout-doc-numerico-1"},
         json={"endereco_entrega": ENDERECO, "frete_servico_id": "padrao",
-              "cpf_cnpj": 12345678901},
+              "cpf_cnpj": 52998224725},
     )
     assert response.status_code == 201
     with app.app_context():
-        assert Usuario.query.first().cpf == "12345678901"
+        assert Usuario.query.first().cpf == "52998224725"
 
 
 def test_asaas_400_mostra_descricao_do_gateway(app, monkeypatch):

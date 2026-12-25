@@ -13,17 +13,17 @@ def obter_perfil():
     usuario = UsuarioService.obter_por_id(user_id)
     if not usuario:
         return api_response(False, "Usuário não encontrado", status_code=404)
-    return api_response(True, "Perfil carregado", usuario.to_dict())
+    return api_response(True, "Perfil carregado", usuario.to_dict(include_sensitive=True))
 
 @usuario_bp.route('/perfil', methods=['PUT'])
 @jwt_required()
 def atualizar_perfil():
     user_id = get_jwt_identity()
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     usuario, error = UsuarioService.atualizar_perfil(user_id, data)
     if error:
         return api_response(False, error, status_code=400)
-    return api_response(True, "Perfil atualizado", usuario.to_dict())
+    return api_response(True, "Perfil atualizado", usuario.to_dict(include_sensitive=True))
 
 @usuario_bp.route('/alterar-senha', methods=['POST'])
 @jwt_required()

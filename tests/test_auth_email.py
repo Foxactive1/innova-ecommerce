@@ -15,7 +15,8 @@ def _registrar(client, email="cliente@example.test"):
     with mail.record_messages() as outbox:
         response = client.post(
             "/api/auth/registro",
-            json={"nome": "Cliente Teste", "email": email, "senha": SENHA},
+            json={"nome": "Cliente Teste", "email": email, "senha": SENHA,
+                  "telefone": "(16) 99999-8888", "cpf_cnpj": "529.982.247-25"},
         )
     return response, outbox
 
@@ -194,7 +195,8 @@ def test_cadastro_funciona_sem_smtp_configurado(app, client):
     )
     response = client.post(
         "/api/auth/registro",
-        json={"nome": "Sem Smtp", "email": "sem-smtp@example.test", "senha": SENHA},
+        json={"nome": "Sem Smtp", "email": "sem-smtp@example.test", "senha": SENHA,
+              "telefone": "16988887777", "cpf_cnpj": "11144477735"},
     )
     assert response.status_code == 201
     assert response.get_json()["data"]["email_verificacao_enviado"] is False

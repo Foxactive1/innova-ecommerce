@@ -115,6 +115,11 @@ class MelhorEnvioService:
                     )[:200]
             except ValueError:
                 pass
+            if "remetente e o destinat" in detalhe.lower():
+                detalhe += (
+                    " Use um destinatário diferente do remetente "
+                    "(a etiqueta não pode ser para você mesmo)."
+                )
             raise MelhorEnvioError(
                 f"Melhor Envio respondeu HTTP {resposta.status_code} "
                 f"em {descricao}." + (f" {detalhe}" if detalhe else "")
