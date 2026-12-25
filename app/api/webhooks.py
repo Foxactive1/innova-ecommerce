@@ -1,6 +1,7 @@
 """Endpoints públicos de Webhooks dos provedores de pagamento."""
 import hmac
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, current_app, request
 from sqlalchemy.exc import IntegrityError
@@ -8,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models.asaas_webhook_event import AsaasWebhookEvent
 from app.models.pedido import Pedido
+from app.services.pedido_service import PedidoService
 
 webhooks_bp = Blueprint("webhooks", __name__)
 
@@ -62,36 +64,96 @@ def asaas_webhook():
 
             if pedido:
                 estado = pedido.status_pagamento
-                estados_estornados = {"estornado", "estorno_parcial"}
-                if event_type == "PAYMENT_RECEIVED" and estado not in estados_estornados:
-                    pedido.status_pagamento = "pago"
-                    pedido.data_pagamento = datetime.now(timezone.utc)
-                    pedido.status = (
-                        "revisao_pagamento" if pedido.status == "cancelado" else "confirmado"
+                # Valor divergente nunca confirma: vai para revisão manual.
+                valor = payment.get("value")
+                divergente = False
+                if event_type in {"PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"} \
+                        and valor is not None:
+                    try:
+                        divergente = abs(
+                            Decimal(str(valor)) - Decimal(str(pedido.total))
+                        ) > Decimal("0.01")
+                    except (InvalidOperation, ValueError):
+                        divergente = True
+                if divergente:
+                    current_app.logger.error(
+                        "ALERTA: webhook %s do pedido %s com valor %s "
+                        "divergente do total %s; revisão manual.",
+                        event_type, pedido.numero_pedido, valor, pedido.total,
                     )
-                elif event_type == "PAYMENT_CONFIRMED" and estado not in {
-                    "pago", "estornado", "estorno_parcial"
-                }:
-                    pedido.status_pagamento = "confirmado"
-                elif event_type == "PAYMENT_OVERDUE" and estado not in {
-                    "confirmado", "pago", "estornado", "estorno_parcial"
-                }:
-                    pedido.status_pagamento = "vencido"
-                elif event_type == "PAYMENT_REFUND_IN_PROGRESS":
-                    pedido.status_pagamento = "estorno_em_processamento"
-                elif event_type == "PAYMENT_REFUND_DENIED":
-                    if estado in {"estorno_solicitado", "estorno_em_processamento"}:
+                    if estado != "estornado":
+                        pedido.status_pagamento = "revisao_pagamento"
+                elif estado == "estornado":
+                    pass  # terminal: evento tardio não ressuscita
+                elif event_type == "PAYMENT_RECEIVED":
+                    if estado not in {
+                        "estorno_parcial", "estorno_solicitado",
+                        "estorno_em_processamento",
+                    }:
                         pedido.status_pagamento = "pago"
+                        pedido.data_pagamento = (
+                            pedido.data_pagamento
+                            or datetime.now(timezone.utc)
+                        )
+                        if pedido.status == "cancelado":
+                            pedido.status = "revisao_pagamento"
+                        elif pedido.status == "pendente":
+                            pedido.status = "confirmado"
+                        # confirmado/processando/enviado/entregue não regridem
+                elif event_type == "PAYMENT_CONFIRMED":
+                    if estado in {"pendente", "vencido", "falhou",
+                                  "revisao_pagamento"}:
+                        pedido.status_pagamento = "confirmado"
+                        if pedido.status == "pendente":
+                            pedido.status = "confirmado"
+                        elif pedido.status == "cancelado":
+                            pedido.status = "revisao_pagamento"
+                elif event_type == "PAYMENT_OVERDUE":
+                    if estado in {"pendente", "falhou"}:
+                        pedido.status_pagamento = "vencido"
+                        # Libera a reserva; pagamento tardio cai em revisão.
+                        PedidoService.devolver_estoque_e_cupom(pedido)
+                elif event_type == "PAYMENT_REFUND_IN_PROGRESS":
+                    if estado in {"pago", "confirmado", "estorno_parcial",
+                                  "estorno_solicitado"}:
+                        pedido.status_pagamento = "estorno_em_processamento"
+                elif event_type == "PAYMENT_REFUND_DENIED":
+                    if estado in {"estorno_solicitado",
+                                  "estorno_em_processamento"}:
+                        # Restaura pelo status real da cobrança no payload;
+                        # sem ele, deriva de data_pagamento/status.
+                        status_cobranca = str(
+                            payment.get("status", "")
+                        ).upper()
+                        if status_cobranca == "RECEIVED" or (
+                            not status_cobranca and pedido.data_pagamento
+                        ):
+                            pedido.status_pagamento = "pago"
+                        else:
+                            pedido.status_pagamento = "confirmado"
                 elif event_type == "PAYMENT_REFUNDED":
                     pedido.status_pagamento = "estornado"
+                    pedido.valor_estornado = Decimal(str(pedido.total))
                 elif event_type == "PAYMENT_PARTIALLY_REFUNDED":
-                    pedido.status_pagamento = "estorno_parcial"
+                    if estado != "estorno_parcial":
+                        pedido.status_pagamento = "estorno_parcial"
+                    reembolsado = payment.get("refundedValue")
+                    if reembolsado is not None:
+                        try:
+                            pedido.valor_estornado = max(
+                                Decimal(str(pedido.valor_estornado or 0)),
+                                Decimal(str(reembolsado)),
+                            )
+                        except (InvalidOperation, ValueError):
+                            pass
                 elif event_type in {
                     "PAYMENT_DELETED", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED"
-                } and estado not in {
-                    "confirmado", "pago", "estornado", "estorno_parcial"
                 }:
-                    pedido.status_pagamento = "falhou"
+                    if estado in {"pendente", "vencido", "falhou"}:
+                        pedido.status_pagamento = "falhou"
+                        PedidoService.devolver_estoque_e_cupom(pedido)
+                        if pedido.status == "pendente":
+                            pedido.status = "cancelado"
 
         db.session.commit()
     except IntegrityError:

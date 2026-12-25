@@ -32,6 +32,15 @@ class Pedido(BaseModel):
     metodo_pagamento = db.Column(db.String(50))
     data_pagamento = db.Column(db.DateTime)
     transacao_id = db.Column(db.String(100))
+    # Lote 1 (dinheiro/estoque): devolução de estoque/cupom uma única vez
+    # e saldo de estornos já solicitados/confirmados.
+    estoque_devolvido = db.Column(
+        db.Boolean, default=False, server_default=db.false(), nullable=False
+    )
+    valor_estornado = db.Column(
+        db.Numeric(10, 2), default=Decimal('0.00'),
+        server_default='0', nullable=False,
+    )
     # Idempotência do checkout: chave da tentativa enviada pelo cliente e
     # URL da cobrança hospedada, para repetir a requisição sem duplicar
     # pedido nem cobrança.
@@ -52,6 +61,13 @@ class Pedido(BaseModel):
             'uq_pedido_usuario_checkout_key',
             'usuario_id', 'checkout_idempotency_key',
             unique=True,
+        ),
+        # Uma cobrança Asaas pertence a um único pedido (parcial: vários
+        # pedidos sem cobrança continuam permitidos).
+        db.Index(
+            'uq_pedido_transacao_id', 'transacao_id', unique=True,
+            postgresql_where=db.text('transacao_id IS NOT NULL'),
+            sqlite_where=db.text('transacao_id IS NOT NULL'),
         ),
     )
 
@@ -88,6 +104,8 @@ class Pedido(BaseModel):
             'etiqueta_status': self.etiqueta_status,
             'etiqueta_url': self.etiqueta_url,
             'total': float(self.total),
+            'valor_estornado': float(self.valor_estornado or 0),
+            'estoque_devolvido': bool(self.estoque_devolvido),
             'quantidade_itens': self.quantidade_itens,
             'data_envio': self.data_envio.isoformat() if self.data_envio else None,
             'data_entrega': self.data_entrega.isoformat() if self.data_entrega else None,

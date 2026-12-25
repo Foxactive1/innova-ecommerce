@@ -80,3 +80,17 @@ def register_commands(app):
         usuario.set_senha(senha)
         db.session.commit()
         click.echo("Conta administrativa criada/atualizada com sucesso.")
+
+    @app.cli.command("expirar-pedidos")
+    def expirar_pedidos():
+        """Cancela pedidos não pagos vencidos e libera estoque/cupom.
+
+        Prazo: PEDIDO_EXPIRACAO_HORAS (default 24). Agende via cron onde
+        houver shell; no Render free (sem shell/cron) a expiração
+        oportunista no checkout/dashboard cobre o piloto.
+        """
+        import click
+        from app.services.pedido_service import PedidoService
+
+        total = PedidoService.expirar_pedidos(limite=500)
+        click.echo(f"Pedidos expirados: {total}")

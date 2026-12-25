@@ -58,7 +58,8 @@ def _gateway_ok(monkeypatch, chamadas=None):
     def criar(pedido, usuario, cpf_cnpj=None):
         if chamadas is not None:
             chamadas.append(pedido.numero_pedido)
-        return {"payment_id": "pay_123",
+        # payment_id único por pedido: transacao_id tem unique no banco.
+        return {"payment_id": f"pay_{pedido.numero_pedido}",
                 "invoice_url": "https://asaas.example.test/i/123"}
     monkeypatch.setattr(
         AsaasService, "criar_cobranca_hospedada", staticmethod(criar)
@@ -80,7 +81,7 @@ def test_retry_com_mesma_chave_retorna_mesmo_pedido_e_cobranca(app, client, monk
     assert dados1["idempotent_replay"] is False
     assert dados2["idempotent_replay"] is True
     assert dados1["pedido"]["id"] == dados2["pedido"]["id"]
-    assert dados1["payment_id"] == dados2["payment_id"] == "pay_123"
+    assert dados1["payment_id"] == dados2["payment_id"]
     assert dados1["checkout_url"] == dados2["checkout_url"]
     assert len(chamadas) == 1
 

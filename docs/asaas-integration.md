@@ -87,3 +87,25 @@ Exemplo de estorno parcial:
 ```
 
 A resposta HTTP 202 significa que a solicitação foi enviada, não que o dinheiro já foi devolvido. A aplicação mantém o pedido como `estorno_solicitado` e só atualiza para estorno parcial ou total quando receber os eventos `PAYMENT_PARTIALLY_REFUNDED` ou `PAYMENT_REFUNDED`. Eventos `PAYMENT_REFUND_IN_PROGRESS` e `PAYMENT_REFUND_DENIED` também são tratados. A chave Asaas deve possuir a permissão `PAYMENT_REFUND:WRITE`.
+
+## Cancelamento, expiração e saldo de estorno (lote 1)
+
+- Cancelar (cliente/admin) ou expirar um pedido não pago devolve estoque
+  e libera o cupom **uma única vez** (`estoque_devolvido`) e exclui a
+  cobrança no Asaas (`DELETE /payments/{id}`, best-effort) para a invoice
+  antiga não ser paga depois. Pagamento tardio cai em
+  `revisao_pagamento`.
+- Pedido não pago expira após `PEDIDO_EXPIRACAO_HORAS` (default 24):
+  comando `flask --app run expirar-pedidos` onde houver shell/cron; no
+  Render free (sem shell) a expiração oportunista no checkout do usuário
+  e no dashboard admin cobre o piloto. Webhook `PAYMENT_OVERDUE`/
+  `PAYMENT_DELETED` também libera a reserva uma única vez.
+- Admin não cancela pedido enviado/entregue nem pago sem estorno prévio.
+- Estornos registram `valor_estornado`; parcial só até o saldo restante
+  (`total - valor_estornado`). Timeout/5xx do gateway é inconclusivo:
+  conferir no Asaas antes de repetir.
+- Webhook confere `payment.value` com o total (divergência →
+  `revisao_pagamento`) e não regride estados (`estornado` é terminal,
+  `entregue` não volta para `confirmado`).
+- Migration `migrations/manual/20261224_lote1_dinheiro_estoque.sql`
+  deve rodar no Neon **antes** do merge/deploy.

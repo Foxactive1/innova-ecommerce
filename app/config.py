@@ -97,6 +97,9 @@ class Config:
     )
     ASAAS_WEBHOOK_TOKEN = os.environ.get("ASAAS_WEBHOOK_TOKEN")
 
+    # Pedido não pago expira (estoque/cupom liberados) após este prazo.
+    PEDIDO_EXPIRACAO_HORAS = int(os.environ.get("PEDIDO_EXPIRACAO_HORAS", "24"))
+
     # Melhor Envio: cotação de frete; desativado até configurar token/origem.
     MELHOR_ENVIO_ENABLED = os.environ.get("MELHOR_ENVIO_ENABLED", "false").lower() == "true"
     MELHOR_ENVIO_TOKEN = os.environ.get("MELHOR_ENVIO_TOKEN")

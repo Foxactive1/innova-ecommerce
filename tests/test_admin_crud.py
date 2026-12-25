@@ -275,7 +275,7 @@ def test_status_pedido_e_cancelamento_devolve_estoque_uma_vez(app, client):
         db.session.flush()
         pedido = Pedido(
             numero_pedido="PED-TESTE-1", usuario_id=cliente.id,
-            status="confirmado", status_pagamento="pago",
+            status="confirmado", status_pagamento="pendente",
             subtotal=Decimal("119.70"), frete=Decimal("15.00"),
             total=Decimal("134.70"), endereco_entrega={"cep": "14400000"},
         )
@@ -295,10 +295,21 @@ def test_status_pedido_e_cancelamento_devolve_estoque_uma_vez(app, client):
     with app.app_context():
         pedido = db.session.get(Pedido, pedido_id)
         assert pedido.status == "enviado"
-        assert pedido.status_pagamento == "pago"
+        assert pedido.status_pagamento == "pendente"
         assert pedido.data_envio is not None
 
-    # Cancelar devolve o estoque uma única vez.
+    # Pedido enviado não pode ser cancelado (lote 1).
+    token = _csrf(client, f"/admin/pedidos/{pedido_id}")
+    client.post(f"/admin/pedidos/{pedido_id}/status",
+                data={"csrf_token": token, "status": "cancelado"})
+    with app.app_context():
+        assert db.session.get(Pedido, pedido_id).status == "enviado"
+        assert db.session.get(Produto, produto_id).estoque == 7
+
+    # Volta a processando e cancela: devolve o estoque uma única vez.
+    token = _csrf(client, f"/admin/pedidos/{pedido_id}")
+    client.post(f"/admin/pedidos/{pedido_id}/status",
+                data={"csrf_token": token, "status": "processando"})
     token = _csrf(client, f"/admin/pedidos/{pedido_id}")
     client.post(f"/admin/pedidos/{pedido_id}/status",
                 data={"csrf_token": token, "status": "cancelado"})
@@ -308,10 +319,11 @@ def test_status_pedido_e_cancelamento_devolve_estoque_uma_vez(app, client):
     with app.app_context():
         pedido = db.session.get(Pedido, pedido_id)
         assert pedido.status == "cancelado"
-        assert pedido.status_pagamento == "pago"
+        assert pedido.status_pagamento == "pendente"
         assert db.session.get(Produto, produto_id).estoque == 10
         logs = LogPedido.query.filter_by(pedido_id=pedido_id).all()
-        assert [log.status_novo for log in logs] == ["enviado", "cancelado"]
+        assert [log.status_novo for log in logs] == [
+            "enviado", "processando", "cancelado"]
 
     # Cancelado é terminal: tentar reabrir e cancelar de novo não pode
     # devolver o estoque uma segunda vez (revisão da PR #11).
@@ -326,7 +338,8 @@ def test_status_pedido_e_cancelamento_devolve_estoque_uma_vez(app, client):
         assert pedido.status == "cancelado"
         assert db.session.get(Produto, produto_id).estoque == 10
         logs = LogPedido.query.filter_by(pedido_id=pedido_id).all()
-        assert [log.status_novo for log in logs] == ["enviado", "cancelado"]
+        assert [log.status_novo for log in logs] == [
+            "enviado", "processando", "cancelado"]
 
 
 def test_dashboard_renderiza_pedidos_estoque_baixo_e_menu(app, client):

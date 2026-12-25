@@ -2,7 +2,9 @@
 """Regras de negócio para pedidos."""
 
 from decimal import Decimal
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+from flask import current_app
 
 from app.extensions import db
 from app.models.carrinho_item import CarrinhoItem
@@ -123,6 +125,155 @@ class PedidoService:
             raise
         return pedido, None
 
+
+    # -------------------------------------------------------------
+    # Devolução única de estoque/cupom e invalidação de cobrança
+    # -------------------------------------------------------------
+    @staticmethod
+    def devolver_estoque_e_cupom(pedido):
+        """Devolve estoque e libera o cupom uma única vez (flag no pedido).
+
+        Não faz commit: quem chama decide a transação. Retorna True se
+        devolveu agora, False se já tinha sido devolvido.
+        """
+        if pedido.estoque_devolvido:
+            return False
+        for item in sorted(pedido.itens, key=lambda i: i.produto_id or 0):
+            produto = (
+                Produto.query.filter_by(id=item.produto_id)
+                .with_for_update()
+                .first()
+            )
+            if produto:
+                produto.estoque = (produto.estoque or 0) + item.quantidade
+        if pedido.cupom_id:
+            cupom = (
+                Cupom.query.filter_by(id=pedido.cupom_id)
+                .with_for_update()
+                .first()
+            )
+            if cupom:
+                cupom.usado = max((cupom.usado or 0) - 1, 0)
+            # Sem o log, o limite por usuário também é liberado.
+            from app.models.log_uso_cupom import LogUsoCupom
+
+            LogUsoCupom.query.filter_by(pedido_id=pedido.id).delete(
+                synchronize_session=False
+            )
+        pedido.estoque_devolvido = True
+        return True
+
+    @staticmethod
+    def invalidar_cobranca(pedido):
+        """Exclui a invoice Asaas de pedido não pago (best-effort).
+
+        Chamado depois do commit do cancelamento/expiração, para não
+        segurar lock durante HTTP. Se falhar, o webhook de um pagamento
+        tardio cai em revisao_pagamento.
+        """
+        if not pedido.transacao_id:
+            return
+        if pedido.status_pagamento in {
+            "pago", "confirmado", "estornado", "estorno_parcial",
+            "estorno_solicitado", "estorno_em_processamento",
+        }:
+            return
+        if not current_app.config.get("ASAAS_ENABLED", False):
+            return
+        from app.services.asaas_service import AsaasService
+
+        try:
+            AsaasService.excluir_cobranca(pedido.transacao_id)
+        except Exception:
+            current_app.logger.exception(
+                "Falha ao excluir cobrança %s do pedido %s no Asaas.",
+                pedido.transacao_id, pedido.numero_pedido,
+            )
+
+    @staticmethod
+    def _cancelar_e_liberar(pedido, observacao, usuario_id=None):
+        """Cancela, devolve estoque/cupom 1x, commita e invalida a invoice.
+
+        Pressupõe pedido carregado (idealmente com lock). Retorna False
+        se já estava cancelado.
+        """
+        if pedido.status == "cancelado":
+            return False
+        from app.models.log_pedido import LogPedido
+
+        PedidoService.devolver_estoque_e_cupom(pedido)
+        db.session.add(LogPedido(
+            pedido_id=pedido.id,
+            status_anterior=pedido.status,
+            status_novo="cancelado",
+            observacao=observacao,
+            usuario_id=usuario_id,
+        ))
+        pedido.status = "cancelado"
+        db.session.commit()
+        PedidoService.invalidar_cobranca(pedido)
+        return True
+
+    @staticmethod
+    def expirar_pedidos(horas=None, limite=50, usuario_id=None):
+        """Cancela pedidos não pagos vencidos, liberando estoque/cupom.
+
+        Retorna quantos expiraram. Usado pelo comando flask
+        ``expirar-pedidos`` e de forma oportunista (limite baixo) no
+        checkout e no dashboard admin.
+        """
+        if horas is None:
+            horas = current_app.config.get("PEDIDO_EXPIRACAO_HORAS", 24)
+        # data_criacao é DateTime sem tz (UTC); comparar em UTC naive.
+        limite_data = (
+            datetime.now(timezone.utc).replace(tzinfo=None)
+            - timedelta(hours=float(horas))
+        )
+        query = Pedido.query.filter(
+            Pedido.status == "pendente",
+            Pedido.status_pagamento.in_(["pendente", "vencido", "falhou"]),
+            Pedido.data_criacao < limite_data,
+        )
+        if usuario_id is not None:
+            query = query.filter(Pedido.usuario_id == int(usuario_id))
+        ids = [
+            row.id for row in query.order_by(Pedido.data_criacao)
+            .limit(max(int(limite), 1)).all()
+        ]
+        expirados = 0
+        for pedido_id in ids:
+            pedido = (
+                Pedido.query.filter_by(id=pedido_id)
+                .with_for_update()
+                .populate_existing()
+                .first()
+            )
+            if (
+                not pedido or pedido.status != "pendente"
+                or pedido.status_pagamento not in {"pendente", "vencido", "falhou"}
+            ):
+                db.session.rollback()
+                continue
+            if PedidoService._cancelar_e_liberar(
+                pedido,
+                f"Pedido expirado sem pagamento após {horas}h; "
+                "estoque e cupom liberados.",
+            ):
+                expirados += 1
+        return expirados
+
+    @staticmethod
+    def expirar_oportunista(usuario_id=None, limite=5):
+        """Expiração leve em requisições comuns; nunca quebra o fluxo."""
+        try:
+            return PedidoService.expirar_pedidos(
+                limite=limite, usuario_id=usuario_id
+            )
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception("Falha na expiração oportunista.")
+            return 0
+
     @staticmethod
     def listar_pedidos_usuario(usuario_id, pagina=1, por_pagina=10):
         query = Pedido.query.filter_by(usuario_id=usuario_id).order_by(Pedido.data_criacao.desc())
@@ -160,9 +311,14 @@ class PedidoService:
 
     @staticmethod
     def atualizar_status(pedido_id, novo_status, observacao=None, usuario_id=None):
-        pedido = Pedido.query.get(pedido_id)
+        pedido = (
+            Pedido.query.filter_by(id=pedido_id).with_for_update().first()
+        )
         if not pedido:
             return None, "Pedido não encontrado"
+        if pedido.status == "cancelado":
+            db.session.rollback()
+            return None, "Pedido cancelado não pode mudar de status."
 
         from app.models.log_pedido import LogPedido
 
@@ -184,7 +340,11 @@ class PedidoService:
 
     @staticmethod
     def cancelar_pedido(pedido_id, usuario_id):
-        """Cancela somente pedido pendente do próprio usuário; nunca estorna estoque duas vezes."""
+        """Cancela somente pedido pendente do próprio usuário.
+
+        Devolve estoque/cupom uma única vez e invalida a cobrança Asaas
+        para a invoice antiga não ser paga depois do cancelamento.
+        """
         try:
             authenticated_user_id = int(usuario_id)
         except (TypeError, ValueError):
@@ -192,36 +352,19 @@ class PedidoService:
 
         pedido = Pedido.query.filter_by(id=pedido_id).with_for_update().first()
         if not pedido or pedido.usuario_id != authenticated_user_id:
+            db.session.rollback()
             return False, "Pedido não encontrado"
 
         if pedido.status == "cancelado":
+            db.session.rollback()
             return False, "Pedido já está cancelado"
         if pedido.status_pagamento in {"confirmado", "pago"} or pedido.status != "pendente":
+            db.session.rollback()
             return False, "Este pedido não pode ser cancelado pelo cliente. Procure o suporte."
 
-        try:
-            for item in pedido.itens:
-                produto = (
-                    Produto.query.filter_by(id=item.produto_id)
-                    .with_for_update()
-                    .first()
-                )
-                if produto:
-                    produto.estoque += item.quantidade
-
-            from app.models.log_pedido import LogPedido
-
-            db.session.add(LogPedido(
-                pedido_id=pedido.id,
-                status_anterior=pedido.status,
-                status_novo="cancelado",
-                observacao="Cancelamento solicitado pelo cliente.",
-                usuario_id=usuario_id,
-            ))
-            pedido.status = "cancelado"
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-            raise
-
+        PedidoService._cancelar_e_liberar(
+            pedido,
+            "Cancelamento solicitado pelo cliente.",
+            usuario_id=authenticated_user_id,
+        )
         return True, "Pedido cancelado com sucesso"
