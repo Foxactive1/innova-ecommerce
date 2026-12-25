@@ -15,6 +15,13 @@ class Pedido(BaseModel):
     subtotal = db.Column(db.Numeric(10, 2), nullable=False)
     desconto = db.Column(db.Numeric(10, 2), default=0)
     frete = db.Column(db.Numeric(10, 2), default=0)
+    # Auditoria: valor do frete que deixou de ser cobrado (cupom
+    # frete_gratis ou limiar de frete grátis). Não entra no total —
+    # o frete cobrado já é 0 nesses casos.
+    desconto_frete = db.Column(
+        db.Numeric(10, 2), default=Decimal('0.00'),
+        server_default='0', nullable=False,
+    )
     total = db.Column(db.Numeric(10, 2), nullable=False)
     endereco_entrega = db.Column(db.JSON, nullable=False)
     metodo_entrega = db.Column(db.String(50))
@@ -78,11 +85,16 @@ class Pedido(BaseModel):
 
     @property
     def quantidade_itens(self):
-        return sum(item.quantidade for item in self.itens)
+        return sum(item.quantidade or 0 for item in self.itens)
 
     def calcular_totais(self):
-        self.subtotal = sum(item.subtotal for item in self.itens)
-        self.total = self.subtotal + self.frete - self.desconto
+        self.subtotal = sum(
+            (item.subtotal or Decimal('0.00')) for item in self.itens
+        )
+        self.total = (
+            self.subtotal + (self.frete or Decimal('0.00'))
+            - (self.desconto or Decimal('0.00'))
+        )
         if self.total < 0:
             self.total = Decimal('0.00')
         return self.total
@@ -96,6 +108,7 @@ class Pedido(BaseModel):
             'subtotal': float(self.subtotal or 0),
             'desconto': float(self.desconto or 0),
             'frete': float(self.frete or 0),
+            'desconto_frete': float(self.desconto_frete or 0),
             'tipo_frete': self.tipo_frete,
             'frete_servico_id': self.frete_servico_id,
             'prazo_entrega_dias': self.prazo_entrega_dias,

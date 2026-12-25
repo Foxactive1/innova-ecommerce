@@ -32,6 +32,12 @@
         <input class="form-control" name="limite_uso" type="number" min="1" value="{{ valores.get('limite_uso','') }}"></div>
       <div class="col-md-3"><label class="form-label">Limite por usuário</label>
         <input class="form-control" name="limite_por_usuario" type="number" min="1" value="{{ valores.get('limite_por_usuario',1) }}"></div>
+      <div class="col-md-6"><label class="form-label">IDs de produtos elegíveis (vazio = todos)</label>
+        <input class="form-control" name="produtos_ids" placeholder="Ex.: 3, 7, 12" value="{{ valores.get('produtos_ids','') }}">
+        <div class="form-text">Com escopo, o desconto incide só sobre os itens elegíveis.</div></div>
+      <div class="col-md-6"><label class="form-label">IDs de categorias elegíveis (vazio = todas)</label>
+        <input class="form-control" name="categorias_ids" placeholder="Ex.: 2, 4" value="{{ valores.get('categorias_ids','') }}">
+        <div class="form-text">Produtos e categorias formam uma união de elegíveis.</div></div>
       <div class="col-auto form-check ms-2">
         <input class="form-check-input" type="checkbox" name="ativo" id="ativo" {% if valores.get('ativo') %}checked{% endif %}>
         <label class="form-check-label" for="ativo">Ativo</label></div>

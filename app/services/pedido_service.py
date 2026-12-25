@@ -136,11 +136,41 @@ class PedidoService:
             if not valido:
                 db.session.rollback()
                 return None, mensagem
+            # Cupom com escopo: desconto só sobre itens elegíveis
+            # (produto/categoria); sem nenhum elegível, recusa sem
+            # criar pedido. valor_minimo já foi conferido sobre o
+            # subtotal total em esta_valido.
+            base_elegivel = cupom.base_elegivel([
+                (produtos[item.produto_id], item.quantidade,
+                 item.preco_unitario)
+                for item in itens_carrinho
+            ])
+            if base_elegivel is not None and base_elegivel <= 0:
+                db.session.rollback()
+                return None, (
+                    "Este cupom é válido apenas para produtos ou "
+                    "categorias específicas e nenhum item do carrinho "
+                    "é elegível."
+                )
             pedido.cupom_id = cupom.id
             pedido.cupom_codigo = cupom.codigo
-            pedido.desconto = cupom.calcular_desconto(subtotal)
+            pedido.desconto = cupom.calcular_desconto(
+                base_elegivel if base_elegivel is not None else subtotal
+            )
             if cupom.tipo == "frete_gratis":
+                # Frete é do pedido inteiro: zera mesmo com escopo,
+                # desde que haja item elegível (conferido acima).
                 pedido.frete = Decimal("0.00")
+
+        # Auditoria do frete não cobrado (cupom frete_gratis e/ou
+        # limiar de frete grátis): benefício = preço original da
+        # opção menos o frete efetivamente cobrado.
+        preco_original_frete = opcao_frete.get("preco_original")
+        if preco_original_frete is not None:
+            pedido.desconto_frete = max(
+                Decimal(str(preco_original_frete)) - pedido.frete,
+                Decimal("0.00"),
+            )
 
         pedido.total = max(
             pedido.subtotal + pedido.frete - pedido.desconto,
@@ -174,10 +204,10 @@ class PedidoService:
                 preco_unitario=item.preco_unitario,
                 subtotal=item.subtotal,
             ))
-            produto.estoque -= item.quantidade
+            produto.estoque = (produto.estoque or 0) - item.quantidade
 
         if cupom and pedido.cupom_id:
-            cupom.usado += 1
+            cupom.usado = (cupom.usado or 0) + 1
             from app.models.log_uso_cupom import LogUsoCupom
 
             db.session.add(LogUsoCupom(

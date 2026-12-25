@@ -41,13 +41,17 @@ class Produto(BaseModel):
 
     @property
     def preco_final(self):
-        if self.preco_promocional and self.preco_promocional < self.preco:
+        preco = self.preco or Decimal('0.00')
+        if self.preco_promocional and self.preco_promocional < preco:
             return self.preco_promocional
-        return self.preco
+        return preco
 
     @property
     def em_promocao(self):
-        return bool(self.preco_promocional and self.preco_promocional < self.preco)
+        return bool(
+            self.preco_promocional and self.preco
+            and self.preco_promocional < self.preco
+        )
 
     @property
     def estoque_baixo(self):
@@ -75,10 +79,13 @@ class Produto(BaseModel):
         return round(total / self.avaliacoes.count(), 1)
 
     def verificar_disponibilidade(self, quantidade=1):
+        # ativo/estoque NULL (legado SQL) = indisponível/sem estoque,
+        # nunca TypeError.
         if not self.ativo:
             return False, "Produto indisponível"
-        if self.estoque < quantidade:
-            return False, f"Estoque insuficiente. Disponível: {self.estoque}"
+        estoque = self.estoque or 0
+        if estoque < (quantidade or 0):
+            return False, f"Estoque insuficiente. Disponível: {estoque}"
         return True, "Disponível"
 
     def to_dict(self, include_details=False):
@@ -90,10 +97,10 @@ class Produto(BaseModel):
             'sku': self.sku,
             'descricao_curta': self.descricao_curta or self.descricao,
             'imagem_principal': self.imagem_principal,
-            'preco': float(self.preco),
+            'preco': float(self.preco or 0),
             'preco_final': float(self.preco_final),
             'em_promocao': self.em_promocao,
-            'estoque': self.estoque,
+            'estoque': self.estoque or 0,
             'ativo': self.ativo,
             'destaque': self.destaque,
             'marca': self.marca,

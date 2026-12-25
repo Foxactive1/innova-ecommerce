@@ -29,7 +29,43 @@ class Cupom(BaseModel):
         db.Index('idx_cupom_codigo_ativo', 'codigo', 'ativo'),
     )
 
+    @staticmethod
+    def _ids(valor):
+        """Normaliza o JSON de IDs (ints ou strings) para set de ints."""
+        ids = set()
+        for item in valor or []:
+            try:
+                ids.add(int(item))
+            except (TypeError, ValueError):
+                continue
+        return ids
+
+    @property
+    def tem_escopo(self):
+        return bool(self._ids(self.produtos_ids) or self._ids(self.categorias_ids))
+
+    def base_elegivel(self, itens):
+        """Base de cálculo do desconto conforme o escopo do cupom.
+
+        ``itens``: lista de (produto, quantidade, preco_unitario).
+        Sem escopo, retorna None (desconto sobre o subtotal inteiro).
+        Com escopo, soma só os itens elegíveis: produto em
+        ``produtos_ids`` OU categoria em ``categorias_ids`` (união).
+        """
+        produtos_ids = self._ids(self.produtos_ids)
+        categorias_ids = self._ids(self.categorias_ids)
+        if not produtos_ids and not categorias_ids:
+            return None
+        base = Decimal('0.00')
+        for produto, quantidade, preco_unitario in itens:
+            if produto.id in produtos_ids or produto.categoria_id in categorias_ids:
+                base += (preco_unitario or Decimal('0.00')) * (quantidade or 0)
+        return base
+
     def esta_valido(self, valor_pedido=Decimal('0.00'), usuario_id=None):
+        # valor_minimo é conferido sobre o subtotal TOTAL do pedido,
+        # mesmo em cupom com escopo (o desconto é que incide só
+        # sobre a base elegível).
         agora = datetime.now(timezone.utc)
         inicio = self.data_inicio
         fim = self.data_fim
@@ -63,13 +99,17 @@ class Cupom(BaseModel):
         return True, "Cupom válido"
 
     def calcular_desconto(self, valor_pedido):
+        # valor_pedido é a base do desconto: subtotal inteiro ou, em
+        # cupom com escopo, a base elegível (ver base_elegivel).
+        valor_pedido = valor_pedido or Decimal('0.00')
+        valor = self.valor or Decimal('0.00')
         if self.tipo == 'percentual':
-            desconto = valor_pedido * (self.valor / 100)
+            desconto = valor_pedido * (valor / 100)
             if self.valor_maximo_desconto:
                 desconto = min(desconto, self.valor_maximo_desconto)
             return desconto
         elif self.tipo == 'valor_fixo':
-            return min(self.valor, valor_pedido)
+            return min(valor, valor_pedido)
         elif self.tipo == 'frete_gratis':
             return Decimal('0.00')  # Aplicado no frete
         return Decimal('0.00')
@@ -86,6 +126,8 @@ class Cupom(BaseModel):
             'data_fim': self.data_fim.isoformat(),
             'limite_uso': self.limite_uso,
             'usado': self.usado or 0,
+            'produtos_ids': sorted(self._ids(self.produtos_ids)) or None,
+            'categorias_ids': sorted(self._ids(self.categorias_ids)) or None,
             'ativo': self.ativo,
             'disponivel': self.esta_valido()[0]
         })
