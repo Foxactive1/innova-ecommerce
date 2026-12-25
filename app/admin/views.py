@@ -747,6 +747,12 @@ def _cupom_valores(cupom=None):
         'data_fim': cupom.data_fim.strftime('%Y-%m-%dT%H:%M'),
         'limite_uso': cupom.limite_uso if cupom.limite_uso is not None else '',
         'limite_por_usuario': cupom.limite_por_usuario,
+        'produtos_ids': ', '.join(
+            str(i) for i in sorted(Cupom._ids(cupom.produtos_ids))
+        ),
+        'categorias_ids': ', '.join(
+            str(i) for i in sorted(Cupom._ids(cupom.categorias_ids))
+        ),
         'ativo': 'on' if cupom.ativo else '',
     }
 
@@ -759,6 +765,26 @@ def _data_form(campo):
         return datetime.strptime(bruto, '%Y-%m-%dT%H:%M').replace(tzinfo=timezone.utc)
     except ValueError:
         raise ValueError(f'Data inválida no campo {campo}.')
+
+
+def _ids_form(campo, rotulo):
+    """IDs separados por vírgula -> lista de ints únicos (None se vazio)."""
+    bruto = (request.form.get(campo) or '').strip()
+    if not bruto:
+        return None
+    ids = []
+    for parte in bruto.split(','):
+        parte = parte.strip()
+        if not parte:
+            continue
+        if not parte.isdigit() or int(parte) <= 0:
+            raise ValueError(
+                f'IDs de {rotulo} inválidos: informe números inteiros '
+                'positivos separados por vírgula.'
+            )
+        if int(parte) not in ids:
+            ids.append(int(parte))
+    return ids or None
 
 
 def _salvar_cupom(cupom):
@@ -798,6 +824,8 @@ def _salvar_cupom(cupom):
     cupom.data_fim = fim
     cupom.limite_uso = _int_form('limite_uso', minimo=1)
     cupom.limite_por_usuario = _int_form('limite_por_usuario', padrao=1, minimo=1)
+    cupom.produtos_ids = _ids_form('produtos_ids', 'produtos')
+    cupom.categorias_ids = _ids_form('categorias_ids', 'categorias')
     cupom.ativo = _check('ativo')
     db.session.add(cupom)
     db.session.commit()
