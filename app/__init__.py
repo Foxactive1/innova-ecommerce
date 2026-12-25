@@ -4,6 +4,7 @@
 import os
 
 from flask import Flask, jsonify, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.config import config_by_name
 from app.extensions import (
@@ -47,6 +48,10 @@ def create_app(config_name=None):
         static_url_path="/static",
     )
     app.config.from_object(config_by_name[config_name])
+    # Render fica atrás de um proxy: sem ProxyFix, remote_addr é o do
+    # proxy (rate limit com bucket único para todos) e is_secure é False
+    # mesmo em HTTPS (HSTS nunca emite). Um nível de proxy confiável.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
     create_directories(app)
     setup_logging(app)

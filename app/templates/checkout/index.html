@@ -227,7 +227,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         payButton.innerHTML = '<i class="fa-solid fa-lock me-2"></i>Confirmar novo total e pagar';
         return;
       }
-      if (!response.success || !response.data) throw new Error(response.message || "Não foi possível iniciar pagamento.");
+      if (!response.success || !response.data) {
+        // Erro definitivo (pedido cancelado/409 ou gateway recusou e o
+        // pedido foi cancelado): rotaciona a chave, senão todo retry na
+        // aba bate no pedido morto. Erro retryable/inconclusivo e
+        // validação corrigível (400) mantêm a chave para retomar o
+        // mesmo pedido sem duplicar.
+        const retryable = response.data && response.data.retryable;
+        if (!retryable && [409, 502, 503].includes(response._status)) {
+          sessionStorage.removeItem("innovaecom_checkout_key");
+        }
+        throw new Error(response.message || "Não foi possível iniciar pagamento.");
+      }
       sessionStorage.removeItem("innovaecom_checkout_key");
       if (response.data.sem_cobranca || !response.data.checkout_url) {
         window.location.assign("/meus-pedidos");

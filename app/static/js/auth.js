@@ -23,9 +23,12 @@
 
     const parseResponse = async (response) => {
         try {
-            return await response.json();
+            const data = await response.json();
+            if (data && typeof data === "object") data._status = response.status;
+            return data;
         } catch {
-            return { success: false, message: "Resposta inválida do servidor." };
+            return { success: false, _status: response.status,
+                     message: "Resposta inválida do servidor." };
         }
     };
 
