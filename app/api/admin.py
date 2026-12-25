@@ -11,7 +11,9 @@ from app.extensions import db
 from app.models.pedido import Pedido
 from app.models.usuario import Usuario
 from app.services.admin_service import AdminService
-from app.services.asaas_service import AsaasError, AsaasService
+from app.services.asaas_service import (
+    AsaasError, AsaasInconclusiveError, AsaasService,
+)
 from app.services.pedido_service import PedidoService
 from app.services.produto_service import ProdutoService
 
@@ -90,29 +92,60 @@ def solicitar_estorno_pedido(pedido_id):
     if not pedido:
         return api_response(False, "Pedido não encontrado.", status_code=404)
     if not pedido.transacao_id or pedido.metodo_pagamento != "asaas":
+        db.session.rollback()
         return api_response(False, "Pedido sem cobrança Asaas vinculada.", status_code=400)
     if pedido.status_pagamento not in {"pago", "confirmado", "estorno_parcial"}:
+        db.session.rollback()
         return api_response(False, "Somente pagamentos confirmados podem ser estornados.", status_code=409)
 
     descricao = data.get("descricao")
     if not isinstance(descricao, str) or len(descricao.strip()) < 3:
+        db.session.rollback()
         return api_response(False, "Informe o motivo do estorno.", status_code=400)
+
+    saldo = Decimal(str(pedido.total)) - Decimal(str(pedido.valor_estornado or 0))
+    if saldo <= 0:
+        db.session.rollback()
+        return api_response(False, "Este pedido já foi estornado integralmente.", status_code=409)
 
     valor = data.get("valor")
     if valor is not None:
         try:
             valor = Decimal(str(valor)).quantize(Decimal("0.01"))
         except (InvalidOperation, ValueError):
+            db.session.rollback()
             return api_response(False, "Valor de estorno inválido.", status_code=400)
-        if valor <= 0 or valor > pedido.total:
-            return api_response(False, "O valor deve ser positivo e não pode exceder o total do pedido.", status_code=400)
+        if valor <= 0 or valor > saldo:
+            db.session.rollback()
+            return api_response(
+                False,
+                f"O valor deve ser positivo e não pode exceder o saldo "
+                f"estornável de R$ {saldo:.2f}.",
+                status_code=400,
+            )
+    valor_efetivo = valor if valor is not None else saldo
 
     try:
         resultado = AsaasService.solicitar_estorno(
-            pedido.transacao_id, value=valor, description=descricao.strip()
+            pedido.transacao_id,
+            # None = integral no Asaas; parcial restante vai explícito.
+            value=valor if valor is not None or saldo < pedido.total else None,
+            description=descricao.strip(),
+        )
+        pedido.valor_estornado = (
+            Decimal(str(pedido.valor_estornado or 0)) + valor_efetivo
         )
         pedido.status_pagamento = "estorno_solicitado"
         db.session.commit()
+    except AsaasInconclusiveError:
+        db.session.rollback()
+        return api_response(
+            False,
+            "O gateway não confirmou o estorno; ele pode ter sido "
+            "processado. Confira no Asaas antes de repetir.",
+            {"retryable": False},
+            status_code=502,
+        )
     except AsaasError as exc:
         db.session.rollback()
         return api_response(False, str(exc), status_code=502)

@@ -12,7 +12,9 @@ from app.admin.decorators import admin_required
 from app.services.admin_service import AdminService
 from app.services.produto_service import ProdutoService
 from app.services.pedido_service import PedidoService
-from app.services.asaas_service import AsaasError, AsaasService
+from app.services.asaas_service import (
+    AsaasError, AsaasInconclusiveError, AsaasService,
+)
 from app.services.melhor_envio_service import MelhorEnvioError, MelhorEnvioService
 from app.extensions import db, limiter
 from app.services.auth_service import AuthService
@@ -142,6 +144,7 @@ def logout():
 @admin_required
 def dashboard():
     """Dashboard principal do administrador."""
+    PedidoService.expirar_oportunista(limite=5)
     stats = AdminService.get_dashboard_stats()
     ultimos_pedidos = AdminService.get_ultimos_pedidos(limite=5)
     produtos_baixo = AdminService.get_produtos_estoque_baixo(limite=5)
@@ -395,22 +398,31 @@ def relatorios():
 @admin_required
 def solicitar_estorno_admin(pedido_id):
     """Solicita estorno a partir da área administrativa protegida por sessão e CSRF."""
-    pedido = Pedido.query.filter_by(id=pedido_id).first()
+    pedido = Pedido.query.filter_by(id=pedido_id).with_for_update().first()
     if not pedido:
         flash("Pedido não encontrado.", "danger")
         return redirect(url_for("admin.pedidos"))
 
     if pedido.metodo_pagamento != "asaas" or not pedido.transacao_id:
+        db.session.rollback()
         flash("Este pedido não possui uma cobrança Asaas vinculada.", "warning")
         return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
 
     if pedido.status_pagamento not in {"pago", "confirmado", "estorno_parcial"}:
+        db.session.rollback()
         flash("Somente pagamentos confirmados podem ser estornados.", "warning")
         return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
 
     descricao = request.form.get("descricao", "").strip()
     if len(descricao) < 3:
+        db.session.rollback()
         flash("Informe o motivo do estorno.", "danger")
+        return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
+
+    saldo = Decimal(str(pedido.total)) - Decimal(str(pedido.valor_estornado or 0))
+    if saldo <= 0:
+        db.session.rollback()
+        flash("Este pedido já foi estornado integralmente.", "warning")
         return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
 
     valor_raw = request.form.get("valor", "").strip()
@@ -419,19 +431,36 @@ def solicitar_estorno_admin(pedido_id):
         try:
             valor = Decimal(valor_raw.replace(",", ".")).quantize(Decimal("0.01"))
         except (InvalidOperation, ValueError):
+            db.session.rollback()
             flash("Valor de estorno inválido.", "danger")
             return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
-        if valor <= 0 or valor > pedido.total:
-            flash("O valor deve ser positivo e não pode exceder o total do pedido.", "danger")
+        if valor <= 0 or valor > saldo:
+            db.session.rollback()
+            flash(
+                f"O valor deve ser positivo e não pode exceder o saldo "
+                f"estornável de R$ {saldo:.2f}.", "danger",
+            )
             return redirect(url_for("admin.detalhe_pedido", pedido_id=pedido.id))
+    valor_efetivo = valor if valor is not None else saldo
 
     try:
         AsaasService.solicitar_estorno(
-            pedido.transacao_id, value=valor, description=descricao
+            pedido.transacao_id,
+            value=valor if valor is not None or saldo < pedido.total else None,
+            description=descricao,
+        )
+        pedido.valor_estornado = (
+            Decimal(str(pedido.valor_estornado or 0)) + valor_efetivo
         )
         pedido.status_pagamento = "estorno_solicitado"
         db.session.commit()
         flash("Estorno solicitado. A confirmação será atualizada pelo Webhook Asaas.", "success")
+    except AsaasInconclusiveError:
+        db.session.rollback()
+        flash(
+            "O gateway não confirmou o estorno; ele pode ter sido "
+            "processado. Confira no Asaas antes de repetir.", "danger",
+        )
     except AsaasError as exc:
         db.session.rollback()
         flash(str(exc), "danger")
@@ -901,28 +930,38 @@ def atualizar_status_pedido_admin(pedido_id):
     pedido = Pedido.query.filter_by(id=pedido_id).with_for_update().first() or abort(404)
     novo_status = request.form.get('status')
     if novo_status not in STATUS_PEDIDO:
+        db.session.rollback()
         flash('Status de pedido inválido.', 'danger')
         return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
     if novo_status == pedido.status:
+        db.session.rollback()
         flash('O pedido já está neste status.', 'info')
         return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
     if pedido.status == 'cancelado':
         # Cancelado é terminal: sair dele e cancelar de novo devolveria
         # o estoque uma segunda vez (achado P1 da revisão da PR #11).
+        db.session.rollback()
         flash('Pedido cancelado não pode mudar de status.', 'danger')
         return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
-    if novo_status == 'cancelado' and pedido.status == 'entregue':
-        flash('Pedido já entregue não pode ser cancelado.', 'danger')
+    if novo_status == 'cancelado' and pedido.status in ('enviado', 'entregue'):
+        db.session.rollback()
+        flash('Pedido já enviado/entregue não pode ser cancelado.', 'danger')
+        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+    if novo_status == 'cancelado' and pedido.status_pagamento in (
+        'pago', 'confirmado', 'estorno_parcial', 'estorno_solicitado',
+        'estorno_em_processamento',
+    ):
+        # Cancelar pago devolveria estoque sem devolver o dinheiro.
+        db.session.rollback()
+        flash(
+            'Pedido pago não pode ser cancelado sem estorno prévio. '
+            'Solicite o estorno integral primeiro.', 'danger',
+        )
         return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
 
     anterior = pedido.status
     if novo_status == 'cancelado':
-        # Devolve o estoque uma única vez: só na transição para cancelado
-        # (o status já cancelado cai no "já está neste status" acima).
-        for item in pedido.itens:
-            produto = Produto.query.filter_by(id=item.produto_id).with_for_update().first()
-            if produto:
-                produto.estoque = (produto.estoque or 0) + item.quantidade
+        PedidoService.devolver_estoque_e_cupom(pedido)
     pedido.status = novo_status
     if novo_status == 'enviado' and not pedido.data_envio:
         pedido.data_envio = datetime.now(timezone.utc)
@@ -934,6 +973,8 @@ def atualizar_status_pedido_admin(pedido_id):
         usuario_id=session.get('admin_user_id'),
     ))
     db.session.commit()
+    if novo_status == 'cancelado':
+        PedidoService.invalidar_cobranca(pedido)
     flash(f'Status do pedido {pedido.numero_pedido} alterado para {novo_status}.', 'success')
     return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
 
@@ -944,31 +985,69 @@ def atualizar_status_pedido_admin(pedido_id):
 @admin_bp.route('/pedidos/<int:pedido_id>/etiqueta', methods=['POST'])
 @admin_required
 def gerar_etiqueta_admin(pedido_id):
-    pedido = Pedido.query.filter_by(id=pedido_id).with_for_update().first() or abort(404)
-    if pedido.etiqueta_id:
+    """Gera a etiqueta retomando da etapa pendente, sem recomprar.
+
+    Cada etapa persiste antes da próxima chamada HTTP e nenhum lock é
+    segurado durante HTTP: etiqueta_id+status 'carrinho' após o
+    carrinho, 'comprada' após o débito, 'gerada' após gerar. Falha no
+    meio deixa a etapa salva e o novo clique continua dali.
+    """
+    pedido = db.session.get(Pedido, pedido_id) or abort(404)
+    if pedido.etiqueta_id and pedido.etiqueta_url:
         flash('Este pedido já possui etiqueta; compra não repetida.', 'info')
         return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
     if pedido.status_pagamento not in ('pago', 'confirmado'):
         flash('Somente pedidos pagos podem gerar etiqueta.', 'warning')
         return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
-    # Pedidos antigos podem não ter o documento do cliente salvo: o admin
-    # pode informá-lo aqui e ele fica gravado no cadastro.
-    import re as _re
-    documento = _re.sub(r'\D', '', request.form.get('documento_destinatario') or '')
-    if documento and len(documento) not in (11, 14):
-        # Não grava documento inválido: gravado, o campo some da tela e
-        # não há como corrigir por este fluxo.
-        flash('Documento do destinatário inválido: informe CPF (11 dígitos) '
-              'ou CNPJ (14 dígitos).', 'warning')
-        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
-    if documento and pedido.usuario and not pedido.usuario.cpf:
-        pedido.usuario.cpf = documento
+
+    if not pedido.etiqueta_id:
+        # Pedidos antigos podem não ter o documento do cliente salvo: o
+        # admin pode informá-lo aqui e ele fica gravado no cadastro.
+        documento = re.sub(r'\D', '', request.form.get('documento_destinatario') or '')
+        if documento and len(documento) not in (11, 14):
+            flash('Documento do destinatário inválido: informe CPF (11 dígitos) '
+                  'ou CNPJ (14 dígitos).', 'warning')
+            return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+        if documento and pedido.usuario and not pedido.usuario.cpf:
+            pedido.usuario.cpf = documento
+            db.session.commit()
+
+    def _gravar_etapa(etiqueta_id, etapa, url=None):
+        """Persiste a etapa com lock curto e revalidação."""
+        atual = (
+            Pedido.query.filter_by(id=pedido_id)
+            .with_for_update().populate_existing().first()
+        )
+        if atual.etiqueta_id and atual.etiqueta_id != etiqueta_id:
+            # Outro clique venceu a corrida: usa a etiqueta dele; o
+            # carrinho perdedor não foi comprado, sem débito.
+            db.session.rollback()
+            return atual.etiqueta_id, atual.etiqueta_status
+        atual.etiqueta_id = etiqueta_id
+        if etapa:
+            atual.etiqueta_status = etapa
+        if url:
+            atual.etiqueta_url = url
         db.session.commit()
+        return etiqueta_id, etapa
+
+    etiqueta_id = pedido.etiqueta_id
+    etapa = pedido.etiqueta_status
+    url = pedido.etiqueta_url
     try:
-        etiqueta_id = MelhorEnvioService.adicionar_carrinho(pedido)
-        MelhorEnvioService.comprar_etiqueta(etiqueta_id)
-        MelhorEnvioService.gerar_etiqueta(etiqueta_id)
-        url = MelhorEnvioService.link_impressao(etiqueta_id)
+        if not etiqueta_id:
+            etiqueta_id = MelhorEnvioService.adicionar_carrinho(pedido)
+            etiqueta_id, etapa = _gravar_etapa(etiqueta_id, 'carrinho')
+        if etapa == 'carrinho':
+            MelhorEnvioService.comprar_etiqueta(etiqueta_id)
+            etiqueta_id, etapa = _gravar_etapa(etiqueta_id, 'comprada')
+        if etapa == 'comprada':
+            MelhorEnvioService.gerar_etiqueta(etiqueta_id)
+            etiqueta_id, etapa = _gravar_etapa(etiqueta_id, 'gerada')
+        # Etapa legada (generated/posted/...) já passou da compra.
+        if not url:
+            url = MelhorEnvioService.link_impressao(etiqueta_id)
+            etiqueta_id, etapa = _gravar_etapa(etiqueta_id, etapa, url=url)
         rastreio = {}
         try:
             rastreio = MelhorEnvioService.rastreio(etiqueta_id)
@@ -976,11 +1055,26 @@ def gerar_etiqueta_admin(pedido_id):
             pass  # rastreio pode demorar a existir; botão atualiza depois
     except MelhorEnvioError as exc:
         db.session.rollback()
-        flash(f'Não foi possível gerar a etiqueta: {exc}', 'danger')
-        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+        if etiqueta_id:
+            flash(
+                f'Não foi possível concluir a etiqueta: {exc} '
+                'A etapa já concluída ficou salva; clique novamente '
+                'para retomar sem comprar outra etiqueta.', 'danger',
+            )
+        else:
+            flash(f'Não foi possível gerar a etiqueta: {exc}', 'danger')
+        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido_id))
+
+    pedido = (
+        Pedido.query.filter_by(id=pedido_id)
+        .with_for_update().populate_existing().first()
+    )
     pedido.etiqueta_id = etiqueta_id
     pedido.etiqueta_url = url
-    pedido.etiqueta_status = rastreio.get('status') or 'generated'
+    if rastreio.get('status'):
+        pedido.etiqueta_status = rastreio['status']
+    elif pedido.etiqueta_status in ('carrinho', 'comprada', None):
+        pedido.etiqueta_status = 'gerada'
     if rastreio.get('codigo_rastreio'):
         pedido.codigo_rastreio = rastreio['codigo_rastreio']
         pedido.codigo_rastreamento = rastreio['codigo_rastreio']

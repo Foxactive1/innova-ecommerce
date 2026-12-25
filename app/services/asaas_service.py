@@ -135,8 +135,12 @@ class AsaasService:
         if not payments:
             return None
         if len(payments) > 1:
-            current_app.logger.warning(
-                "Pedido %s possui %s cobranças no Asaas; reutilizando a primeira.",
+            # Alerta: duas invoices pagáveis para o mesmo pedido indicam
+            # corrida antiga ou criação manual; exige conferência/estorno.
+            current_app.logger.error(
+                "ALERTA: pedido %s possui %s cobranças ativas no Asaas; "
+                "reutilizando a primeira e as demais devem ser excluídas/"
+                "estornadas manualmente.",
                 numero_pedido, len(payments),
             )
         payment = payments[0]
@@ -183,6 +187,16 @@ class AsaasService:
         return {"payment_id": payment_id, "invoice_url": invoice_url}
 
     @classmethod
+    def excluir_cobranca(cls, payment_id):
+        """Exclui/invalida uma cobrança ainda não paga (DELETE /payments/{id}).
+
+        Usado ao cancelar/expirar pedido para a invoice antiga não poder
+        ser paga depois. Cobrança já paga não é excluível pelo Asaas —
+        quem chama trata o erro como best-effort.
+        """
+        return cls._request("DELETE", f"/payments/{payment_id}")
+
+    @classmethod
     def solicitar_estorno(cls, payment_id, *, value=None, description=None):
         """Solicita estorno total ou parcial; a conclusão é confirmada por Webhook."""
         payload = {}
@@ -192,4 +206,9 @@ class AsaasService:
             ))
         if description:
             payload["description"] = str(description)[:500]
-        return cls._request("POST", f"/payments/{payment_id}/refund", payload=payload)
+        # inconclusive: timeout/5xx pode ter processado o estorno; quem
+        # chama não deve repetir sem conferir no Asaas (duplicaria).
+        return cls._request(
+            "POST", f"/payments/{payment_id}/refund",
+            payload=payload, inconclusive=True,
+        )

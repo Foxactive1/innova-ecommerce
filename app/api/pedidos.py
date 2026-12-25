@@ -68,7 +68,14 @@ def _vincular_cobranca(pedido, cobranca):
 
 
 def _concluir_checkout(pedido, usuario, cpf_cnpj, *, novo):
-    """Garante a cobrança do pedido sem duplicar pedido nem cobrança."""
+    """Garante a cobrança do pedido sem duplicar pedido nem cobrança.
+
+    A linha do pedido é travada (SELECT ... FOR UPDATE) durante a
+    criação da cobrança: retries paralelos com a mesma chave serializam
+    aqui em vez de gerar duas invoices. O lock segura uma conexão
+    durante o HTTP ao Asaas (timeout limitado); aceitável no piloto e
+    preferível a cobrança duplicada.
+    """
     if pedido.status == "cancelado":
         return api_response(
             False,
@@ -87,6 +94,23 @@ def _concluir_checkout(pedido, usuario, cpf_cnpj, *, novo):
     if len(documento) in (11, 14) and not usuario.cpf:
         usuario.cpf = documento
         db.session.commit()
+
+    pedido = (
+        Pedido.query.filter_by(id=pedido.id)
+        .with_for_update()
+        .populate_existing()
+        .first()
+    )
+    if pedido.status == "cancelado":
+        db.session.rollback()
+        return api_response(
+            False,
+            "Este pedido foi cancelado. Refaça a compra para gerar um novo pagamento.",
+            status_code=409,
+        )
+    if pedido.transacao_id and pedido.checkout_invoice_url:
+        db.session.rollback()
+        return _resposta_checkout(pedido, replay=True, status_code=200)
 
     try:
         cobranca = AsaasService.criar_cobranca_hospedada(
@@ -182,6 +206,9 @@ def iniciar_checkout():
     usuario = db.session.get(Usuario, usuario_id)
     if not usuario or not usuario.ativo:
         return api_response(False, "Usuário não encontrado ou inativo.", status_code=403)
+
+    # Libera reservas vencidas do próprio usuário (estoque/cupom).
+    PedidoService.expirar_oportunista(usuario_id=usuario.id, limite=5)
 
     if idempotency_key:
         existente = Pedido.query.filter_by(
