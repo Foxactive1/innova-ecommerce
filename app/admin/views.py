@@ -26,7 +26,10 @@ from app.models.configuracao_sistema import ConfiguracaoSistema
 from app.models.cupom import Cupom
 from app.models.imagem_produto import ImagemProduto
 from app.models.log_pedido import LogPedido
-from app.utils.validators import validate_email, validate_password_strength
+from app.utils.validators import (
+    somente_digitos, validate_documento, validate_email,
+    validate_password_strength, validate_phone,
+)
 
 
 
@@ -268,9 +271,13 @@ def detalhe_pedido(pedido_id):
     # Campo de documento aparece também quando o CPF salvo é legado
     # inválido (tamanho errado), senão a etiqueta fica impossível.
     cpf_digitos = re.sub(r'\D', '', (pedido.usuario.cpf if pedido.usuario else '') or '')
+    telefone_digitos = somente_digitos(
+        pedido.usuario.telefone if pedido.usuario else ''
+    )
     return render_template(
         'admin/pedido_detalhe.html', pedido=pedido,
-        documento_destinatario_invalido=len(cpf_digitos) not in (11, 14),
+        documento_destinatario_invalido=not validate_documento(cpf_digitos),
+        telefone_destinatario_invalido=not validate_phone(telefone_digitos),
     )
 
 # =========================================================
@@ -1067,10 +1074,34 @@ def gerar_etiqueta_admin(pedido_id):
         cpf_atual = re.sub(
             r'\D', '', (pedido.usuario.cpf if pedido.usuario else '') or ''
         )
-        if documento and pedido.usuario and len(cpf_atual) not in (11, 14):
-            # Grava por cima de CPF legado inválido; válido não é trocado.
-            pedido.usuario.cpf = documento
+        if documento and not validate_documento(documento):
+            flash('Documento do destinatário inválido: confira os dígitos '
+                  'do CPF/CNPJ.', 'warning')
+            return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+        telefone = somente_digitos(request.form.get('telefone_destinatario'))
+        if telefone and not validate_phone(telefone):
+            flash('Telefone do destinatário inválido: informe DDD + número.',
+                  'warning')
+            return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+        if pedido.usuario:
+            if documento and not validate_documento(cpf_atual):
+                # Grava por cima de CPF legado inválido; válido não é trocado.
+                pedido.usuario.cpf = documento
+            if telefone and not validate_phone(pedido.usuario.telefone):
+                pedido.usuario.telefone = telefone
             db.session.commit()
+        # Validação local antes de chamar o Melhor Envio.
+        faltando = []
+        if not pedido.usuario or not validate_documento(pedido.usuario.cpf):
+            faltando.append('documento')
+        if not pedido.usuario or not validate_phone(pedido.usuario.telefone):
+            faltando.append('telefone')
+        if faltando:
+            flash(
+                'Destinatário incompleto para etiqueta: '
+                + ', '.join(faltando) + '.', 'warning',
+            )
+            return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
 
     def _gravar_etapa(etiqueta_id, etapa, url=None):
         """Persiste a etapa com lock curto e revalidação."""

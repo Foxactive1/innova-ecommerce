@@ -28,7 +28,8 @@ def _setup(app, email="comprador2@example.test", sku="SKU-L2-1", preco="50.00"):
     app.config["ASAAS_ENABLED"] = True
     with app.app_context():
         usuario = Usuario(nome="Comprador Dois", email=email, ativo=True,
-                          email_verificado=True)
+                          email_verificado=True, telefone="16999998888",
+                          cpf="52998224725")
         usuario.set_senha("SenhaForte123")
         categoria = Categoria(nome=f"Categoria {sku}", slug=f"cat-{sku.lower()}")
         db.session.add_all([usuario, categoria])
@@ -277,7 +278,7 @@ def _pedido_etiqueta(app, cpf):
 
 def test_etiqueta_destinatario_e_nome_do_cliente_nao_rotulo(app):
     _configurar_me(app)
-    pedido_id, _ = _pedido_etiqueta(app, cpf="12345678901")
+    pedido_id, _ = _pedido_etiqueta(app, cpf="52998224725")
     with app.app_context():
         pedido = db.session.get(Pedido, pedido_id)
         payload = MelhorEnvioService._payload_carrinho(pedido)
@@ -322,7 +323,7 @@ def test_etiqueta_cpf_legado_invalido_mostra_campo_e_corrige(
         chamadas.append((url, json))
         if url.endswith("/me/cart"):
             assert json["to"]["name"] == "Maria Cliente"
-            assert json["to"]["document"] == "12345678901"
+            assert json["to"]["document"] == "52998224725"
             return _Resposta({"id": "etq-l2", "status": "pending"})
         if url.endswith("/shipment/checkout"):
             return _Resposta({"purchase": {"id": "compra-1"}})
@@ -339,11 +340,11 @@ def test_etiqueta_cpf_legado_invalido_mostra_campo_e_corrige(
     token = re.search(r'name="csrf_token" value="([^"]+)"',
                       detalhe).group(1)
     resposta = client.post(f"/admin/pedidos/{pedido_id}/etiqueta", data={
-        "csrf_token": token, "documento_destinatario": "123.456.789-01",
+        "csrf_token": token, "documento_destinatario": "52998224725",
     })
     assert resposta.status_code == 302
     with app.app_context():
-        assert db.session.get(Usuario, cliente_id).cpf == "12345678901"
+        assert db.session.get(Usuario, cliente_id).cpf == "52998224725"
         assert db.session.get(Pedido, pedido_id).etiqueta_id == "etq-l2"
 
 

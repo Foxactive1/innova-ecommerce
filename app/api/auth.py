@@ -47,8 +47,14 @@ def registro():
     nome = data.get("nome")
     email = data.get("email")
     senha = data.get("senha")
+    telefone = data.get("telefone")
+    cpf_cnpj = data.get("cpf_cnpj") or data.get("cpf") or data.get("documento")
     if not all(isinstance(value, str) for value in (nome, email, senha)):
         return api_response(False, "Nome, email e senha são obrigatórios.", status_code=400)
+    if not isinstance(telefone, str) or not telefone.strip():
+        return api_response(False, "Informe um telefone/WhatsApp válido com DDD.", status_code=400)
+    if not isinstance(cpf_cnpj, str) or not cpf_cnpj.strip():
+        return api_response(False, "Informe um CPF ou CNPJ válido.", status_code=400)
 
     nome = nome.strip()
     email = email.strip().lower()
@@ -60,7 +66,9 @@ def registro():
     if not is_valid:
         return api_response(False, message, status_code=400)
 
-    usuario, error, email_enviado = AuthService.registrar(nome, email, senha)
+    usuario, error, email_enviado = AuthService.registrar(
+        nome, email, senha, telefone=telefone, cpf_cnpj=cpf_cnpj
+    )
     if error:
         return api_response(False, error, status_code=400)
     data = usuario.to_dict()

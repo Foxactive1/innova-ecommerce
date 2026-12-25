@@ -11,6 +11,7 @@ from app.models.log_acesso import LogAcesso
 from app.models.token_blacklist import TokenBlacklist
 from app.models.usuario import Usuario
 from app.services.email_service import EmailService
+from app.utils.validators import somente_digitos, validate_documento, validate_phone
 
 # Finalidades distintas: um token de verificação nunca serve para redefinir
 # senha e vice-versa; nenhum dos dois é um JWT de acesso/refresh.
@@ -89,7 +90,7 @@ class AuthService:
         }, None
 
     @classmethod
-    def registrar(cls, nome, email, senha):
+    def registrar(cls, nome, email, senha, telefone=None, cpf_cnpj=None):
         """Registra novo usuário e envia o e-mail de verificação.
 
         Retorna (usuario, erro, email_verificacao_enviado). Falha no envio
@@ -108,15 +109,32 @@ class AuthService:
         if len(senha) < 8:
             return None, "Senha deve ter pelo menos 8 caracteres", False
 
+        # Telefone e documento são exigidos no cadastro: sem eles a
+        # etiqueta de envio não pode ser gerada depois da compra.
+        telefone_digitos = somente_digitos(telefone)
+        if not validate_phone(telefone_digitos):
+            return None, "Informe um telefone/WhatsApp válido com DDD.", False
+        documento = somente_digitos(cpf_cnpj)
+        if not validate_documento(documento):
+            return None, "Informe um CPF ou CNPJ válido.", False
+        if Usuario.query.filter_by(cpf=documento).first():
+            return None, "CPF/CNPJ já cadastrado. Faça login ou recupere sua senha.", False
+
         usuario = Usuario(
             nome=nome.strip(),
             email=email,
+            telefone=telefone_digitos,
+            cpf=documento,
             email_verificado=False,
         )
         usuario.set_senha(senha)
 
         db.session.add(usuario)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            return None, "E-mail ou CPF/CNPJ já cadastrado.", False
 
         enviado = EmailService.enviar_verificacao(
             usuario, cls.gerar_token_verificacao(usuario)

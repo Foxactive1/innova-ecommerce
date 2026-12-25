@@ -69,11 +69,11 @@
         return data.data;
     };
 
-    const register = async (nome, email, senha) => {
+    const register = async (nome, email, senha, telefone, cpfCnpj) => {
         const response = await fetch("/api/auth/registro", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ nome, email, senha })
+            body: JSON.stringify({ nome, email, senha, telefone, cpf_cnpj: cpfCnpj })
         });
         const data = await parseResponse(response);
         if (!response.ok || !data.success) {

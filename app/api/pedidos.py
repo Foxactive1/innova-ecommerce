@@ -18,6 +18,7 @@ from app.services.asaas_service import (
     AsaasValidationError,
 )
 from app.services.pedido_service import FretePrecoDivergente, PedidoService
+from app.utils.validators import somente_digitos, validate_documento, validate_phone
 
 pedidos_bp = Blueprint("pedidos", __name__)
 
@@ -100,6 +101,9 @@ def _concluir_checkout(pedido, usuario, cpf_cnpj, *, novo):
     # Total zero (ex.: cupom 100% + retirada): confirma sem gateway,
     # em vez de chamar o Asaas com value=0.
     if Decimal(str(pedido.total or 0)) <= 0:
+        documento = somente_digitos(cpf_cnpj)
+        if validate_documento(documento) and usuario.cpf != documento:
+            usuario.cpf = documento
         pedido.status_pagamento = "pago"
         pedido.status = "confirmado"
         pedido.data_pagamento = datetime.now(timezone.utc)
@@ -143,7 +147,7 @@ def _concluir_checkout(pedido, usuario, cpf_cnpj, *, novo):
         cobranca = AsaasService.criar_cobranca_hospedada(
             pedido, usuario, cpf_cnpj=cpf_cnpj
         )
-        if len(documento) in (11, 14) and usuario.cpf != documento:
+        if validate_documento(documento) and usuario.cpf != documento:
             usuario.cpf = documento
         _vincular_cobranca(pedido, cobranca)
     except AsaasInconclusiveError:
@@ -235,6 +239,37 @@ def iniciar_checkout():
 
     # Libera reservas vencidas do próprio usuário (estoque/cupom).
     PedidoService.expirar_oportunista(usuario_id=usuario.id, limite=5)
+
+    # Contas antigas podem não ter telefone/documento: a entrega exige
+    # os dois (etiqueta), a retirada dispensa telefone. Documento
+    # informado inválido é recusado sempre; o válido fica no cadastro.
+    servico = str(payload.get("frete_servico_id") or "")
+    telefone = somente_digitos(payload.get("telefone")) or somente_digitos(usuario.telefone)
+    documento = somente_digitos(payload.get("cpf_cnpj")) or somente_digitos(usuario.cpf)
+    faltando = []
+    if servico != "retirada" and not validate_phone(telefone):
+        faltando.append("telefone/WhatsApp válido com DDD")
+    if servico != "retirada" and not validate_documento(documento):
+        faltando.append("CPF ou CNPJ válido")
+    if faltando:
+        return api_response(
+            False,
+            "Complete seu cadastro para a entrega: informe " + " e ".join(faltando) + ".",
+            {"codigo": "cadastro_incompleto"},
+            status_code=400,
+        )
+    if somente_digitos(payload.get("cpf_cnpj")) and not validate_documento(documento):
+        return api_response(False, "Informe um CPF ou CNPJ válido.", status_code=400)
+    if validate_documento(documento):
+        dono = Usuario.query.filter_by(cpf=documento).first()
+        if dono and dono.id != usuario.id:
+            return api_response(
+                False, "Este CPF/CNPJ já está cadastrado em outra conta.",
+                status_code=400,
+            )
+    if validate_phone(telefone) and usuario.telefone != telefone:
+        usuario.telefone = telefone
+        db.session.commit()
 
     if idempotency_key:
         existente = Pedido.query.filter_by(

@@ -44,7 +44,7 @@
           <div class="card-body d-flex gap-3 align-items-start">
             <i class="fa-solid fa-shield-halved text-success fs-3"></i>
             <div><p class="fw-semibold mb-1">Pagamento protegido pelo Asaas</p>
-              <p class="text-muted small mb-2">Na próxima etapa, você poderá escolher PIX ou cartão de crédito na página segura do Asaas. Os dados do cartão não serão armazenados pelo InNovaEcom.</p><label for="cpfCnpj" class="form-label small">CPF/CNPJ do pagador (se ainda não estiver cadastrado)</label><input id="cpfCnpj" class="form-control form-control-sm" inputmode="numeric" autocomplete="off" placeholder="Somente números"></div>
+              <p class="text-muted small mb-2">Na próxima etapa, você poderá escolher PIX ou cartão de crédito na página segura do Asaas. Os dados do cartão não serão armazenados pelo InNovaEcom.</p><label for="telefone" class="form-label small mt-2">Telefone/WhatsApp do destinatário (com DDD)</label><input id="telefone" class="form-control form-control-sm" inputmode="tel" autocomplete="tel" placeholder="(16) 99999-8888"><label for="cpfCnpj" class="form-label small mt-2">CPF/CNPJ do pagador/destinatário</label><input id="cpfCnpj" class="form-control form-control-sm" inputmode="numeric" autocomplete="off" placeholder="Somente números"><div class="form-text">Telefone e documento são exigidos para a etiqueta de entrega e ficam salvos no seu cadastro.</div></div>
           </div>
         </div>
       </div>
@@ -85,7 +85,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!Auth.isAuthenticated()) { window.location.href = "/login?redirect=%2Fcheckout"; return; }
 
   try {
-    const responses = await Promise.all([Auth.authFetch("/api/usuario/enderecos"), Auth.authFetch("/api/carrinho/")]);
+    const responses = await Promise.all([Auth.authFetch("/api/usuario/enderecos"), Auth.authFetch("/api/carrinho/"), Auth.authFetch("/api/usuario/perfil")]);
+    const perfil = responses[2] && responses[2].data;
+    if (perfil) {
+      if (perfil.telefone) document.getElementById("telefone").value = perfil.telefone;
+      if (perfil.cpf) document.getElementById("cpfCnpj").value = perfil.cpf;
+    }
     const addressResponse = responses[0];
     const cartResponse = responses[1];
     if (!addressResponse.success) throw new Error(addressResponse.message || "Falha ao carregar endereços.");
@@ -212,7 +217,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           : "chk-" + Date.now() + "-" + Math.random().toString(36).slice(2, 12);
         sessionStorage.setItem("innovaecom_checkout_key", checkoutKey);
       }
-      const response = await Auth.authFetch("/api/pedidos/checkout", {method:"POST",headers:{"Idempotency-Key":checkoutKey},body:JSON.stringify({endereco_entrega:address,frete_servico_id:freteSelecionado.servico_id,frete_preco_esperado:Number(freteSelecionado.preco),aceitar_novo_preco:aceitarNovoPreco,cpf_cnpj:document.getElementById("cpfCnpj").value.replace(/\D/g,"")})});
+      const response = await Auth.authFetch("/api/pedidos/checkout", {method:"POST",headers:{"Idempotency-Key":checkoutKey},body:JSON.stringify({endereco_entrega:address,frete_servico_id:freteSelecionado.servico_id,frete_preco_esperado:Number(freteSelecionado.preco),aceitar_novo_preco:aceitarNovoPreco,telefone:document.getElementById("telefone").value.replace(/\D/g,""),cpf_cnpj:document.getElementById("cpfCnpj").value.replace(/\D/g,"")})});
       if (!response.success && response.data && response.data.codigo === "frete_preco_divergente") {
         // Recotação mudou o preço: mostra o novo total e só cobra após
         // o cliente confirmar clicando de novo.

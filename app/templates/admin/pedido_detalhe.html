@@ -121,6 +121,13 @@
                             <div class="form-text">O cliente não tem documento válido salvo; ele ficará gravado no cadastro.</div>
                         </div>
                         {% endif %}
+                        {% if telefone_destinatario_invalido %}
+                        <div class="mb-2">
+                            <label class="form-label" for="telefoneDestinatario">Telefone/WhatsApp do destinatário</label>
+                            <input class="form-control" id="telefoneDestinatario" name="telefone_destinatario" inputmode="tel" placeholder="DDD + número" required>
+                            <div class="form-text">O cliente não tem telefone válido salvo; ele ficará gravado no cadastro.</div>
+                        </div>
+                        {% endif %}
                         <button class="btn btn-primary w-100" type="submit"><i class="fa-solid fa-tag me-1"></i>Gerar etiqueta</button>
                     </form>
                     <p class="small text-muted mt-2 mb-0">Compra debita o saldo da Melhor Carteira. Confira peso/dimensões dos produtos antes.</p>

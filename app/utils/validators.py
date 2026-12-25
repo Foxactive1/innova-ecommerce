@@ -57,3 +57,30 @@ def validate_phone(phone):
         return False
     phone = re.sub(r'\D', '', str(phone))
     return len(phone) in (10, 11)
+def somente_digitos(valor):
+    return re.sub(r'\D', '', str(valor or ''))
+
+
+def validate_cnpj(cnpj):
+    """Valida CNPJ brasileiro (dígitos verificadores)."""
+    cnpj = somente_digitos(cnpj)
+    if len(cnpj) != 14 or cnpj == cnpj[0] * 14:
+        return False
+    for posicao, pesos in ((12, [5,4,3,2,9,8,7,6,5,4,3,2]),
+                           (13, [6,5,4,3,2,9,8,7,6,5,4,3,2])):
+        soma = sum(int(cnpj[i]) * pesos[i] for i in range(posicao))
+        resto = soma % 11
+        digito = 0 if resto < 2 else 11 - resto
+        if int(cnpj[posicao]) != digito:
+            return False
+    return True
+
+
+def validate_documento(documento):
+    """CPF (11) ou CNPJ (14) com dígitos verificadores válidos."""
+    digitos = somente_digitos(documento)
+    if len(digitos) == 11:
+        return validate_cpf(digitos)
+    if len(digitos) == 14:
+        return validate_cnpj(digitos)
+    return False

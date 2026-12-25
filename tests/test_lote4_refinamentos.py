@@ -25,7 +25,8 @@ def _setup(app, itens, email="comprador4@example.test"):
     app.config["ASAAS_ENABLED"] = True
     with app.app_context():
         usuario = Usuario(nome="Comprador Quatro", email=email, ativo=True,
-                          email_verificado=True)
+                          email_verificado=True, telefone="16999998888",
+                          cpf="52998224725")
         usuario.set_senha("SenhaForte123")
         db.session.add(usuario)
         db.session.flush()
