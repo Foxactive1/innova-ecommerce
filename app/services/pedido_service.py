@@ -12,13 +12,52 @@ from app.models.cupom import Cupom
 from app.models.pedido import Pedido
 from app.models.pedido_item import PedidoItem
 from app.models.produto import Produto
-from app.services.frete_service import FreteService
+from app.services.frete_service import SERVICO_RETIRADA, FreteService
+
+
+class FretePrecoDivergente(Exception):
+    """Recotação mudou o preço da opção escolhida.
+
+    Quem chama responde 409 com as opções/total recotados para o
+    cliente confirmar o novo valor; nunca cobra diferente do exibido
+    em silêncio.
+    """
+
+    def __init__(self, cotacao, subtotal, frete, total):
+        super().__init__(
+            "O preço do frete mudou desde a cotação. "
+            "Confira o novo total e confirme para continuar."
+        )
+        self.cotacao = cotacao
+        self.subtotal = subtotal
+        self.frete = frete
+        self.total = total
+
+
+def _validar_endereco_entrega(endereco):
+    """Erro (str) se o endereço não serve para entrega; None se ok."""
+    if not isinstance(endereco, dict):
+        return "Informe um endereço de entrega válido."
+    cep = "".join(ch for ch in str(endereco.get("cep") or "") if ch.isdigit())
+    if len(cep) != 8:
+        return "Informe um CEP de entrega válido (8 dígitos)."
+    for campo, rotulo in (
+        ("logradouro", "logradouro"), ("numero", "número"),
+        ("bairro", "bairro"), ("cidade", "cidade"),
+    ):
+        if not str(endereco.get(campo) or "").strip():
+            return f"Informe o {rotulo} do endereço de entrega."
+    uf = str(endereco.get("estado") or endereco.get("uf") or "").strip()
+    if len(uf) != 2 or not uf.isalpha():
+        return "Informe a UF do endereço de entrega (2 letras)."
+    return None
 
 
 class PedidoService:
     @staticmethod
     def criar_pedido(usuario_id, endereco_entrega, metodo_pagamento, cupom_codigo=None,
-                     checkout_idempotency_key=None, frete_servico_id=None):
+                     checkout_idempotency_key=None, frete_servico_id=None,
+                     frete_preco_esperado=None, aceitar_novo_preco=False):
         """Cria pedido a partir do carrinho persistido do usuário."""
         itens_carrinho = (
             CarrinhoItem.query.filter_by(usuario_id=usuario_id)
@@ -36,9 +75,11 @@ class PedidoService:
                 .first()
             )
             if not produto:
+                db.session.rollback()
                 return None, "Um produto do carrinho não está mais disponível."
             disponivel, mensagem = produto.verificar_disponibilidade(item.quantidade)
             if not disponivel:
+                db.session.rollback()
                 return None, f"{produto.nome}: {mensagem}"
             item.preco_unitario = produto.preco_final
             produtos[item.produto_id] = produto
@@ -53,6 +94,17 @@ class PedidoService:
             subtotal,
         )
         opcao_frete = FreteService.escolher_opcao(cotacao, frete_servico_id)
+        if opcao_frete is None:
+            db.session.rollback()
+            return None, (
+                "Selecione uma opção de entrega válida. "
+                "Recote o frete e tente novamente."
+            )
+        if str(opcao_frete["servico_id"]) != SERVICO_RETIRADA:
+            erro_endereco = _validar_endereco_entrega(endereco_entrega)
+            if erro_endereco:
+                db.session.rollback()
+                return None, erro_endereco
         frete = opcao_frete["preco"]
 
         pedido = Pedido(
@@ -78,9 +130,11 @@ class PedidoService:
                 .first()
             )
             if not cupom:
+                db.session.rollback()
                 return None, "Cupom não encontrado."
             valido, mensagem = cupom.esta_valido(subtotal, usuario_id)
             if not valido:
+                db.session.rollback()
                 return None, mensagem
             pedido.cupom_id = cupom.id
             pedido.cupom_codigo = cupom.codigo
@@ -92,6 +146,22 @@ class PedidoService:
             pedido.subtotal + pedido.frete - pedido.desconto,
             Decimal("0.00"),
         )
+
+        # Preço exibido x recotado: divergência sem aceite explícito não
+        # cria pedido nem cobra; o cliente confirma o novo total (409).
+        if frete_preco_esperado is not None and not aceitar_novo_preco:
+            try:
+                esperado = Decimal(str(frete_preco_esperado)).quantize(
+                    Decimal("0.01")
+                )
+            except Exception:
+                esperado = None
+            if esperado is not None and esperado != pedido.frete:
+                db.session.rollback()
+                raise FretePrecoDivergente(
+                    cotacao, pedido.subtotal, pedido.frete, pedido.total,
+                )
+
         db.session.add(pedido)
         db.session.flush()
 

@@ -15,7 +15,7 @@ from app.services.melhor_envio_service import MelhorEnvioService
 from app.services.pedido_service import PedidoService
 
 ENDERECO = {"cep": "14400000", "logradouro": "Rua Teste", "numero": "1",
-            "cidade": "Franca", "estado": "SP"}
+            "bairro": "Centro", "cidade": "Franca", "estado": "SP"}
 
 RESPOSTA_ME = [
     {"id": 2, "name": "SEDEX", "price": "45.90", "custom_price": "42.90",

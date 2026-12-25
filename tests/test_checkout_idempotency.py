@@ -19,7 +19,7 @@ from app.services.asaas_service import (
 )
 
 ENDERECO = {"cep": "14400000", "logradouro": "Rua Teste", "numero": "1",
-            "cidade": "Franca", "estado": "SP"}
+            "bairro": "Centro", "cidade": "Franca", "estado": "SP"}
 CHAVE = "checkout-teste-0001"
 
 
@@ -50,7 +50,7 @@ def _checkout(client, headers, chave=CHAVE):
     return client.post(
         "/api/pedidos/checkout",
         headers={**headers, **extra},
-        json={"endereco_entrega": ENDERECO},
+        json={"endereco_entrega": ENDERECO, "frete_servico_id": "padrao"},
     )
 
 
@@ -272,7 +272,8 @@ def test_checkout_documento_invalido_nao_grava_no_cadastro(app, client, monkeypa
     response = client.post(
         "/api/pedidos/checkout",
         headers={**headers, "Idempotency-Key": "checkout-doc-invalido-1"},
-        json={"endereco_entrega": ENDERECO, "cpf_cnpj": "1234567890"},
+        json={"endereco_entrega": ENDERECO, "frete_servico_id": "padrao",
+              "cpf_cnpj": "1234567890"},
     )
     assert response.status_code == 201
     with app.app_context():
@@ -286,7 +287,8 @@ def test_checkout_documento_numerico_nao_quebra_e_grava(app, client, monkeypatch
     response = client.post(
         "/api/pedidos/checkout",
         headers={**headers, "Idempotency-Key": "checkout-doc-numerico-1"},
-        json={"endereco_entrega": ENDERECO, "cpf_cnpj": 12345678901},
+        json={"endereco_entrega": ENDERECO, "frete_servico_id": "padrao",
+              "cpf_cnpj": 12345678901},
     )
     assert response.status_code == 201
     with app.app_context():

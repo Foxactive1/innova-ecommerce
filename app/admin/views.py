@@ -54,15 +54,32 @@ def _slug_unico(modelo, base, ignorar_id=None):
 
 
 def _decimal_form(campo, obrigatorio=False):
-    bruto = (request.form.get(campo) or "").strip()
+    """Decimal de formulário aceitando pt-BR sem ler milhar como decimal.
+
+    "1.234,56" e "1.234" (milhar) viram 1234; "12,34" e "12.34" viram
+    12.34. Antes, "1.234" era lido como 1,23 (preço 1000x menor).
+    """
+    bruto = (request.form.get(campo) or "").strip().replace(" ", "")
     if not bruto:
         if obrigatorio:
             raise ValueError(f"Informe o campo {campo}.")
         return None
+    texto = bruto
+    if "," in texto and "." in texto:
+        # pt-BR completo: ponto é milhar, vírgula é decimal.
+        texto = texto.replace(".", "").replace(",", ".")
+    elif "," in texto:
+        texto = texto.replace(",", ".")
+    elif texto.count(".") > 1 or (
+        texto.count(".") == 1
+        and len(texto.rsplit(".", 1)[1]) == 3
+        and texto.rsplit(".", 1)[0].lstrip("-").isdigit()
+        and texto.rsplit(".", 1)[1].isdigit()
+    ):
+        # Só pontos em padrão de milhar: "1.234" / "1.234.567".
+        texto = texto.replace(".", "")
     try:
-        return Decimal(bruto.replace(".", "").replace(",", ".")
-                       if "," in bruto and "." in bruto
-                       else bruto.replace(",", ".")).quantize(Decimal("0.01"))
+        return Decimal(texto).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         raise ValueError(f"Valor inválido no campo {campo}.")
 
@@ -248,7 +265,13 @@ def detalhe_pedido(pedido_id):
     if not pedido:
         flash('Pedido não encontrado.', 'danger')
         return redirect(url_for('admin.pedidos'))
-    return render_template('admin/pedido_detalhe.html', pedido=pedido)
+    # Campo de documento aparece também quando o CPF salvo é legado
+    # inválido (tamanho errado), senão a etiqueta fica impossível.
+    cpf_digitos = re.sub(r'\D', '', (pedido.usuario.cpf if pedido.usuario else '') or '')
+    return render_template(
+        'admin/pedido_detalhe.html', pedido=pedido,
+        documento_destinatario_invalido=len(cpf_digitos) not in (11, 14),
+    )
 
 # =========================================================
 # CATEGORIAS
@@ -307,6 +330,11 @@ def configuracoes():
                 bruto = (request.form.get(chave) or '').strip()
                 if tipo == 'float':
                     valor = _decimal_form(chave, obrigatorio=True)
+                    if chave == 'frete.gratis_acima_de' and valor <= 0:
+                        raise ValueError(
+                            'Frete grátis acima de deve ser maior que zero '
+                            '(0 liberaria frete grátis para todos).'
+                        )
                     if valor < 0:
                         raise ValueError('Os valores de frete não podem ser negativos.')
                     valores[chave] = str(valor)
@@ -1008,7 +1036,11 @@ def gerar_etiqueta_admin(pedido_id):
             flash('Documento do destinatário inválido: informe CPF (11 dígitos) '
                   'ou CNPJ (14 dígitos).', 'warning')
             return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
-        if documento and pedido.usuario and not pedido.usuario.cpf:
+        cpf_atual = re.sub(
+            r'\D', '', (pedido.usuario.cpf if pedido.usuario else '') or ''
+        )
+        if documento and pedido.usuario and len(cpf_atual) not in (11, 14):
+            # Grava por cima de CPF legado inválido; válido não é trocado.
             pedido.usuario.cpf = documento
             db.session.commit()
 
