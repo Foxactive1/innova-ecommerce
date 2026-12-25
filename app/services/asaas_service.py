@@ -92,11 +92,22 @@ class AsaasService:
         result = cls._request(
             "GET", "/customers", params={"externalReference": reference, "limit": 1}
         )
+        # Documento informado no checkout prevalece sobre o gravado: um
+        # CPF com dígito verificador errado salvo antes não pode travar
+        # o cliente para sempre.
+        informado = re.sub(r"\D", "", str(cpf_cnpj or ""))
         customers = result.get("data") or []
         if customers and customers[0].get("id"):
-            return customers[0]["id"]
+            customer_id = customers[0]["id"]
+            atual = re.sub(r"\D", "", str(customers[0].get("cpfCnpj") or ""))
+            if len(informado) in (11, 14) and informado != atual:
+                cls._request(
+                    "PUT", f"/customers/{customer_id}",
+                    payload={"cpfCnpj": informado},
+                )
+            return customer_id
 
-        cpf = re.sub(r"\D", "", str(usuario.cpf or cpf_cnpj or ""))
+        cpf = informado or re.sub(r"\D", "", str(usuario.cpf or ""))
         if len(cpf) not in (11, 14):
             raise AsaasValidationError(
                 "Informe um CPF ou CNPJ válido para cadastrar o pagador."

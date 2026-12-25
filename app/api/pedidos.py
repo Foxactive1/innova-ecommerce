@@ -117,15 +117,10 @@ def _concluir_checkout(pedido, usuario, cpf_cnpj, *, novo):
             status_code=503,
         )
 
-    # O documento informado no checkout fica no cadastro: a etiqueta de
-    # envio exige o documento do destinatário.
-    # Só persiste documento com tamanho válido (11/14 dígitos): gravar um
-    # documento malformado travaria a nova tentativa, pois o Asaas prefere
-    # usuario.cpf ao valor corrigido do checkout. str() aceita JSON numérico.
+    # O documento só é gravado no cadastro DEPOIS que o Asaas aceita a
+    # cobrança: gravar antes (mesmo com 11/14 dígitos) prendia um CPF com
+    # dígito verificador errado e travava as próximas tentativas.
     documento = re.sub(r"\D", "", str(cpf_cnpj or ""))
-    if len(documento) in (11, 14) and not usuario.cpf:
-        usuario.cpf = documento
-        db.session.commit()
 
     pedido = (
         Pedido.query.filter_by(id=pedido.id)
@@ -148,6 +143,8 @@ def _concluir_checkout(pedido, usuario, cpf_cnpj, *, novo):
         cobranca = AsaasService.criar_cobranca_hospedada(
             pedido, usuario, cpf_cnpj=cpf_cnpj
         )
+        if len(documento) in (11, 14) and usuario.cpf != documento:
+            usuario.cpf = documento
         _vincular_cobranca(pedido, cobranca)
     except AsaasInconclusiveError:
         # A cobrança pode ter sido criada e a resposta se perdido: concilia

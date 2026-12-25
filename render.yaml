@@ -31,32 +31,79 @@ services:
         generateValue: true
       - key: JWT_SECRET_KEY
         generateValue: true
-      # Preencher no painel (nunca versionar valores reais):
+      # Todo o resto é sync: false — o painel do Render é a fonte da
+      # verdade. Sincronizar este Blueprint NÃO pode desligar pagamento/
+      # frete nem sobrescrever valores já configurados (valores reais
+      # nunca são versionados).
       - key: DATABASE_URL
         sync: false
       - key: CORS_ORIGINS
         sync: false
       - key: PUBLIC_BASE_URL
         sync: false
-      # Asaas: homologação em Sandbox; gateway só liga após o checklist.
+      - key: RATE_LIMIT_DEFAULT
+        sync: false
       - key: ASAAS_ENABLED
-        value: "false"
+        sync: false
       - key: ASAAS_BASE_URL
-        value: https://api-sandbox.asaas.com/v3
+        sync: false
       - key: ASAAS_API_KEY
         sync: false
       - key: ASAAS_WEBHOOK_TOKEN
         sync: false
-      # E-mail transacional (verificação/recuperação de senha):
+      - key: PEDIDO_EXPIRACAO_HORAS
+        sync: false
+      - key: MELHOR_ENVIO_ENABLED
+        sync: false
+      - key: MELHOR_ENVIO_TOKEN
+        sync: false
+      - key: MELHOR_ENVIO_BASE_URL
+        sync: false
+      - key: MELHOR_ENVIO_CEP_ORIGEM
+        sync: false
+      - key: MELHOR_ENVIO_USER_AGENT
+        sync: false
+      - key: MELHOR_ENVIO_SERVICES
+        sync: false
+      - key: MELHOR_ENVIO_RETIRADA
+        sync: false
+      - key: MELHOR_ENVIO_DECLARACAO_CONTEUDO
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_NOME
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_DOCUMENTO
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_EMAIL
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_TELEFONE
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_LOGRADOURO
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_NUMERO
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_COMPLEMENTO
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_BAIRRO
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_CIDADE
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_UF
+        sync: false
+      - key: MELHOR_ENVIO_REMETENTE_INSCRICAO_ESTADUAL
+        sync: false
       - key: MAIL_SERVER
-        value: smtp.gmail.com
+        sync: false
       - key: MAIL_PORT
-        value: "587"
+        sync: false
       - key: MAIL_USE_TLS
-        value: "true"
+        sync: false
+      - key: MAIL_USE_SSL
+        sync: false
       - key: MAIL_USERNAME
         sync: false
       - key: MAIL_PASSWORD
         sync: false
       - key: MAIL_DEFAULT_SENDER
+        sync: false
+      - key: MAIL_SUPPRESS_SEND
         sync: false

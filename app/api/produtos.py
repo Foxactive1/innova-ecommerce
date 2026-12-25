@@ -8,8 +8,8 @@ produtos_bp = Blueprint('produtos', __name__)
 @produtos_bp.route('/', methods=['GET'])
 def listar_produtos():
     # Parâmetros de query
-    pagina = request.args.get('pagina', 1, type=int)
-    por_pagina = request.args.get('por_pagina', 20, type=int)
+    pagina = max(request.args.get('pagina', 1, type=int), 1)
+    por_pagina = min(max(request.args.get('por_pagina', 20, type=int), 1), 100)
     categoria_id = request.args.get('categoria', type=int)
     destaque = request.args.get('destaque')
     termo = request.args.get('q', '').strip()
@@ -34,7 +34,7 @@ def listar_produtos():
 
 @produtos_bp.route('/destaques', methods=['GET'])
 def produtos_destaque():
-    limite = request.args.get('limite', 10, type=int)
+    limite = min(max(request.args.get('limite', 10, type=int), 1), 100)
     produtos = ProdutoService.produtos_em_destaque(limite)
     return api_response(True, "Produtos em destaque", [p.to_dict() for p in produtos])
 
@@ -54,6 +54,6 @@ def obter_produto_por_slug(slug):
 
 @produtos_bp.route('/<int:produto_id>/relacionados', methods=['GET'])
 def produtos_relacionados(produto_id):
-    limite = request.args.get('limite', 4, type=int)
+    limite = min(max(request.args.get('limite', 4, type=int), 1), 100)
     produtos = ProdutoService.relacionados(produto_id, limite)
     return api_response(True, "Produtos relacionados", [p.to_dict() for p in produtos])

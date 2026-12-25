@@ -24,20 +24,35 @@ class EmailService:
     @staticmethod
     def _base_url():
         configured = (current_app.config.get("PUBLIC_BASE_URL") or "").strip()
+        producao = current_app.config.get("ENV") == "production"
         if configured:
-            if configured.startswith(("https://", "http://")):
+            if configured.startswith("https://") or (
+                configured.startswith("http://") and not producao
+            ):
                 return configured.rstrip("/")
             current_app.logger.error(
-                "PUBLIC_BASE_URL inválida (deve começar com http:// ou https://); "
-                "usando o host da requisição."
+                "PUBLIC_BASE_URL inválida para o ambiente (produção exige "
+                "https://); link de e-mail não será gerado."
             )
+            return None
+        if producao:
+            # Nunca montar link com o Host da requisição em produção:
+            # Host forjado vazaria o token de recuperação/verificação.
+            current_app.logger.error(
+                "PUBLIC_BASE_URL não configurada em produção; "
+                "e-mail com link não será enviado."
+            )
+            return None
         if has_request_context():
             return request.host_url.rstrip("/")
         return ""
 
     @classmethod
     def build_link(cls, path):
-        return f"{cls._base_url()}{path}"
+        base = cls._base_url()
+        if base is None:
+            return None
+        return f"{base}{path}"
 
     @classmethod
     def _send(cls, *, recipient, subject, text_body, html_body, dev_link=None):
@@ -68,6 +83,8 @@ class EmailService:
     @classmethod
     def enviar_verificacao(cls, usuario, token):
         link = cls.build_link(f"/verificar-email/{token}")
+        if link is None:
+            return False
         horas = max(1, int(current_app.config.get(
             "EMAIL_VERIFICATION_TOKEN_MAX_AGE", 48 * 3600
         )) // 3600)
@@ -97,6 +114,8 @@ class EmailService:
     @classmethod
     def enviar_recuperacao_senha(cls, usuario, token):
         link = cls.build_link(f"/redefinir-senha/{token}")
+        if link is None:
+            return False
         minutos = max(1, int(current_app.config.get(
             "PASSWORD_RESET_TOKEN_MAX_AGE", 3600
         )) // 60)
