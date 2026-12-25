@@ -1,5 +1,7 @@
 # app/api/pedidos.py
 import re
+from datetime import datetime, timezone
+from decimal import Decimal
 
 from flask import Blueprint, current_app, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
@@ -15,7 +17,7 @@ from app.services.asaas_service import (
     AsaasService,
     AsaasValidationError,
 )
-from app.services.pedido_service import PedidoService
+from app.services.pedido_service import FretePrecoDivergente, PedidoService
 
 pedidos_bp = Blueprint("pedidos", __name__)
 
@@ -48,13 +50,20 @@ def criar_pedido():
 
 
 def _resposta_checkout(pedido, *, replay, status_code):
+    sem_cobranca = (
+        pedido.status_pagamento in ("pago", "confirmado")
+        and not pedido.transacao_id
+    )
     return api_response(
         True,
+        "Pedido confirmado. Não há valor a pagar."
+        if sem_cobranca else
         "Pedido criado. Conclua o pagamento na página segura do Asaas.",
         {
             "pedido": pedido.to_dict(include_items=False),
             "checkout_url": pedido.checkout_invoice_url,
             "payment_id": pedido.transacao_id,
+            "sem_cobranca": sem_cobranca,
             "idempotent_replay": replay,
         },
         status_code=status_code,
@@ -84,6 +93,29 @@ def _concluir_checkout(pedido, usuario, cpf_cnpj, *, novo):
         )
     if pedido.transacao_id and pedido.checkout_invoice_url:
         return _resposta_checkout(pedido, replay=not novo, status_code=201 if novo else 200)
+    if pedido.status_pagamento in ("pago", "confirmado") and not pedido.transacao_id:
+        # Replay de pedido gratuito já confirmado (total zero).
+        return _resposta_checkout(pedido, replay=not novo, status_code=201 if novo else 200)
+
+    # Total zero (ex.: cupom 100% + retirada): confirma sem gateway,
+    # em vez de chamar o Asaas com value=0.
+    if Decimal(str(pedido.total or 0)) <= 0:
+        pedido.status_pagamento = "pago"
+        pedido.status = "confirmado"
+        pedido.data_pagamento = datetime.now(timezone.utc)
+        db.session.commit()
+        return _resposta_checkout(pedido, replay=not novo, status_code=201 if novo else 200)
+
+    if not current_app.config.get("ASAAS_ENABLED", False):
+        # Sem gateway e com valor a cobrar: pedido recém-criado é
+        # cancelado liberando estoque/cupom; replay de pedido antigo
+        # é mantido para nova tentativa quando o gateway voltar.
+        if novo:
+            PedidoService.cancelar_pedido(pedido.id, usuario.id)
+        return api_response(
+            False, "Pagamento online temporariamente indisponível.",
+            status_code=503,
+        )
 
     # O documento informado no checkout fica no cadastro: a etiqueta de
     # envio exige o documento do destinatário.
@@ -179,9 +211,6 @@ def iniciar_checkout():
     a requisição com a mesma chave retorna o mesmo pedido/cobrança, mesmo
     após timeout ou clique duplo.
     """
-    if not current_app.config.get("ASAAS_ENABLED", False):
-        return api_response(False, "Pagamento online temporariamente indisponível.", status_code=503)
-
     payload = request.get_json(silent=True) or {}
     endereco = payload.get("endereco_entrega")
     if not isinstance(endereco, dict) or not endereco.get("cep"):
@@ -228,6 +257,31 @@ def iniciar_checkout():
             cupom_codigo=payload.get("cupom_codigo"),
             checkout_idempotency_key=idempotency_key,
             frete_servico_id=payload.get("frete_servico_id"),
+            frete_preco_esperado=payload.get("frete_preco_esperado"),
+            aceitar_novo_preco=bool(payload.get("aceitar_novo_preco")),
+        )
+    except FretePrecoDivergente as exc:
+        db.session.rollback()
+        return api_response(
+            False, str(exc),
+            {
+                "codigo": "frete_preco_divergente",
+                "subtotal": float(exc.subtotal),
+                "frete": float(exc.frete),
+                "total": float(exc.total),
+                "opcoes": [
+                    {
+                        "servico_id": str(opcao["servico_id"]),
+                        "nome": opcao["nome"],
+                        "transportadora": opcao.get("transportadora"),
+                        "preco": float(opcao["preco"]),
+                        "prazo_min": opcao.get("prazo_min"),
+                        "prazo_max": opcao.get("prazo_max"),
+                    }
+                    for opcao in exc.cotacao["opcoes"]
+                ],
+            },
+            status_code=409,
         )
     except IntegrityError:
         # Corrida entre duas requisições com a mesma chave: a outra venceu.

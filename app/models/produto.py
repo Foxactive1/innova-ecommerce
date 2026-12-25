@@ -103,9 +103,11 @@ class Produto(BaseModel):
             'categoria': self.categoria.to_dict() if self.categoria else None
         })
         if include_details:
+            # 'custo' fica fora: to_dict alimenta a API pública e a
+            # margem não pode vazar para concorrente. O admin lê o
+            # atributo direto do model.
             data.update({
                 'descricao': self.descricao,
-                'custo': float(self.custo) if self.custo else None,
                 'peso': float(self.peso) if self.peso else None,
                 'dimensoes': self.dimensoes,
                 'meta_titulo': self.meta_titulo,
