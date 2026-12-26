@@ -110,9 +110,21 @@ class MelhorEnvioService:
             try:
                 dados_erro = resposta.json()
                 if isinstance(dados_erro, dict):
-                    detalhe = str(
-                        dados_erro.get("error") or dados_erro.get("message") or ""
-                    )[:200]
+                    erros = dados_erro.get("errors")
+                    if isinstance(erros, list):
+                        partes = [
+                            str(item.get("message") or item.get("error") or item)
+                            for item in erros[:3]
+                        ]
+                        detalhe = "; ".join(partes)
+                    if not detalhe:
+                        detalhe = str(
+                            dados_erro.get("error")
+                            or dados_erro.get("message")
+                            or dados_erro.get("detail")
+                            or ""
+                        )
+                    detalhe = detalhe[:400]
             except ValueError:
                 pass
             if "remetente e o destinat" in detalhe.lower():
@@ -120,6 +132,10 @@ class MelhorEnvioService:
                     " Use um destinatário diferente do remetente "
                     "(a etiqueta não pode ser para você mesmo)."
                 )
+            current_app.logger.warning(
+                "Melhor Envio HTTP %s em %s: %s",
+                resposta.status_code, descricao, detalhe or "(sem detalhe)",
+            )
             raise MelhorEnvioError(
                 f"Melhor Envio respondeu HTTP {resposta.status_code} "
                 f"em {descricao}." + (f" {detalhe}" if detalhe else "")

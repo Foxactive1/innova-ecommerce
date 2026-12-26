@@ -156,7 +156,15 @@ def test_etiqueta_falha_apos_compra_retoma_sem_recomprar(app, client, monkeypatc
         assert pedido.etiqueta_url is None
 
     # 2º clique: retoma do gerar, sem carrinho nem checkout de novo.
+    # A geração é assíncrona: para em 'gerada', sem pedir o PDF ainda.
     gerar_falha["ativo"] = False
+    assert client.post(f"/admin/pedidos/{pedido_id}/etiqueta").status_code == 302
+    with app.app_context():
+        pedido = db.session.get(Pedido, pedido_id)
+        assert pedido.etiqueta_status == "gerada"
+        assert pedido.etiqueta_url is None
+
+    # 3º clique: obtém o PDF e o rastreio, sem recomprar nem gerar de novo.
     assert client.post(f"/admin/pedidos/{pedido_id}/etiqueta").status_code == 302
     with app.app_context():
         pedido = db.session.get(Pedido, pedido_id)
@@ -164,6 +172,8 @@ def test_etiqueta_falha_apos_compra_retoma_sem_recomprar(app, client, monkeypatc
         assert pedido.codigo_rastreio == "AA123456789BR"
     assert sum(u.endswith("/me/cart") for u in chamadas) == 1
     assert sum(u.endswith("/shipment/checkout") for u in chamadas) == 1
+    # gerar: 1 tentativa que falhou + 1 retomada; o clique do PDF não regenera.
+    assert sum(u.endswith("/shipment/generate") for u in chamadas) == 2
 
 
 # ------------------------------------------------------------ cancelamento

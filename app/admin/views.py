@@ -1125,6 +1125,7 @@ def gerar_etiqueta_admin(pedido_id):
     etiqueta_id = pedido.etiqueta_id
     etapa = pedido.etiqueta_status
     url = pedido.etiqueta_url
+    acabou_de_gerar = False
     try:
         if not etiqueta_id:
             etiqueta_id = MelhorEnvioService.adicionar_carrinho(pedido)
@@ -1135,15 +1136,20 @@ def gerar_etiqueta_admin(pedido_id):
         if etapa == 'comprada':
             MelhorEnvioService.gerar_etiqueta(etiqueta_id)
             etiqueta_id, etapa = _gravar_etapa(etiqueta_id, 'gerada')
-        # Etapa legada (generated/posted/...) já passou da compra.
-        if not url:
+            acabou_de_gerar = True
+
+        # A geração do Melhor Envio é assíncrona. Não solicitar impressão
+        # na mesma requisição: a API pode ainda não ter disponibilizado o PDF.
+        # O próximo clique retoma de "gerada", sem inserir/comprar novamente.
+        if not acabou_de_gerar and not url:
             url = MelhorEnvioService.link_impressao(etiqueta_id)
             etiqueta_id, etapa = _gravar_etapa(etiqueta_id, etapa, url=url)
         rastreio = {}
-        try:
-            rastreio = MelhorEnvioService.rastreio(etiqueta_id)
-        except MelhorEnvioError:
-            pass  # rastreio pode demorar a existir; botão atualiza depois
+        if not acabou_de_gerar:
+            try:
+                rastreio = MelhorEnvioService.rastreio(etiqueta_id)
+            except MelhorEnvioError:
+                pass  # rastreio pode demorar a existir; botão atualiza depois
     except MelhorEnvioError as exc:
         db.session.rollback()
         if etiqueta_id:
@@ -1154,6 +1160,15 @@ def gerar_etiqueta_admin(pedido_id):
             )
         else:
             flash(f'Não foi possível gerar a etiqueta: {exc}', 'danger')
+        return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido_id))
+
+    if acabou_de_gerar:
+        flash(
+            'Etiqueta comprada e geração solicitada ao Melhor Envio. '
+            'A geração é assíncrona: aguarde alguns minutos e clique em '
+            '"Obter PDF da etiqueta". A compra não será repetida.',
+            'info',
+        )
         return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido_id))
 
     pedido = (

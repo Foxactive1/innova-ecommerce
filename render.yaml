@@ -6,9 +6,11 @@
 #   primeiro webhook pode demorar). Antes de vender, suba para um plano pago.
 # - workers=1: cache e rate limit são em memória por processo; escalar
 #   workers exige Redis (CACHE_TYPE/RATELIMIT_STORAGE_URI).
-# - create-db/seed-db são idempotentes e preparam um banco novo. Em banco
-#   já existente com dados, aplique as migrations manuais de
-#   migrations/manual/ — create_all não altera tabelas existentes.
+# - create-db/aplicar-migrations/seed-db são idempotentes e rodam em todo
+#   boot: banco novo nasce completo e banco existente recebe as migrations
+#   pendentes de migrations/manual/ automaticamente (docs/migrations.md).
+#   Serviço criado como Web Service manual NÃO lê este arquivo: atualize o
+#   Start Command no painel do Render para o mesmo comando abaixo.
 services:
   - type: web
     name: innova-ecommerce
@@ -19,6 +21,7 @@ services:
     buildCommand: pip install -r requirements.txt
     startCommand: >-
       PYTHONPATH=. flask --app run create-db &&
+      PYTHONPATH=. flask --app run aplicar-migrations &&
       PYTHONPATH=. flask --app run seed-db &&
       gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT run:app
     healthCheckPath: /api/health

@@ -119,14 +119,27 @@ def test_fluxo_completo_e_idempotencia(app, client, monkeypatch):
     with app.app_context():
         pedido = db.session.get(Pedido, pedido_id)
         assert pedido.etiqueta_id == "etq-123"
-        assert pedido.codigo_rastreio == "AA123456789BR"
-        assert pedido.etiqueta_url.endswith("etiqueta.pdf")
-        assert pedido.status == "processando"
+        assert pedido.etiqueta_status == "gerada"
+        assert pedido.etiqueta_url is None
+        assert pedido.status == "confirmado"
     urls = [url for url, _ in chamadas]
     assert urls == [
         "https://sandbox.melhorenvio.com.br/api/v2/me/cart",
         "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/checkout",
         "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/generate",
+    ]
+
+    # A geração é assíncrona: em um segundo clique solicita o PDF,
+    # sem repetir carrinho, checkout ou geração.
+    assert _post(client, f"/admin/pedidos/{pedido_id}/etiqueta").status_code == 302
+    with app.app_context():
+        pedido = db.session.get(Pedido, pedido_id)
+        assert pedido.etiqueta_id == "etq-123"
+        assert pedido.codigo_rastreio == "AA123456789BR"
+        assert pedido.etiqueta_url.endswith("etiqueta.pdf")
+        assert pedido.status == "processando"
+    urls = [url for url, _ in chamadas]
+    assert urls[-2:] == [
         "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/print",
         "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/tracking",
     ]
@@ -218,3 +231,60 @@ def test_etiqueta_documento_invalido_no_admin_nao_grava(app, client, monkeypatch
         pedido = db.session.get(Pedido, pedido_id)
         assert pedido.etiqueta_id is None
         assert pedido.usuario.cpf is None
+
+
+def test_impressao_pendente_retorna_sem_recomprar(app, client, monkeypatch):
+    """PDF ainda indisponível: mantém etapa gerada e permite tentar depois."""
+    _configurar(app)
+    _admin_logado(app, client)
+    pedido_id = _pedido(app)
+    chamadas = []
+    tentativas_print = {"count": 0}
+
+    def post(url, json=None, headers=None, timeout=None):
+        chamadas.append((url, json))
+        if url.endswith("/me/cart"):
+            return _Resposta({"id": "etq-async", "status": "pending"})
+        if url.endswith("/shipment/checkout"):
+            return _Resposta({"purchase": {"id": "compra-async"}})
+        if url.endswith("/shipment/generate"):
+            return _Resposta({"etq-async": {"status": "generated"}})
+        if url.endswith("/shipment/print"):
+            tentativas_print["count"] += 1
+            if tentativas_print["count"] == 1:
+                return _Resposta({"message": "Etiqueta ainda em processamento"}, 422)
+            return _Resposta({"url": "https://sandbox.melhorenvio.com.br/etq-async.pdf"})
+        if url.endswith("/shipment/tracking"):
+            return _Resposta({"etq-async": {"status": "generated",
+                                             "tracking": "AAASYNCBR"}})
+        raise AssertionError(url)
+
+    monkeypatch.setattr(requests, "post", post)
+
+    # Primeiro clique compra e solicita a geração, sem pedir impressão.
+    _post(client, f"/admin/pedidos/{pedido_id}/etiqueta")
+    with app.app_context():
+        pedido = db.session.get(Pedido, pedido_id)
+        assert pedido.etiqueta_id == "etq-async"
+        assert pedido.etiqueta_status == "gerada"
+        assert pedido.etiqueta_url is None
+
+    # A impressão ainda não está pronta: a etapa comprada/gerada permanece.
+    _post(client, f"/admin/pedidos/{pedido_id}/etiqueta")
+    with app.app_context():
+        pedido = db.session.get(Pedido, pedido_id)
+        assert pedido.etiqueta_id == "etq-async"
+        assert pedido.etiqueta_status == "gerada"
+        assert pedido.etiqueta_url is None
+
+    # Nova tentativa obtém o PDF sem nova compra ou geração.
+    _post(client, f"/admin/pedidos/{pedido_id}/etiqueta")
+    with app.app_context():
+        pedido = db.session.get(Pedido, pedido_id)
+        assert pedido.etiqueta_url.endswith("etq-async.pdf")
+
+    urls = [url for url, _ in chamadas]
+    assert urls.count("https://sandbox.melhorenvio.com.br/api/v2/me/cart") == 1
+    assert urls.count("https://sandbox.melhorenvio.com.br/api/v2/me/shipment/checkout") == 1
+    assert urls.count("https://sandbox.melhorenvio.com.br/api/v2/me/shipment/generate") == 1
+    assert urls.count("https://sandbox.melhorenvio.com.br/api/v2/me/shipment/print") == 2
