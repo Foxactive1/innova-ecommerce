@@ -1,5 +1,37 @@
 {% extends "base.html" %}
-{% block title %}Início - InNovaEcom{% endblock %}
+
+{% block title %}InNovaEcom | Compre Online com Praticidade e Segurança{% endblock %}
+{% block meta_description %}Descubra, escolha e receba no InNovaEcom. Produtos selecionados para o dia a dia, catálogo organizado, carrinho sincronizado e checkout protegido.{% endblock %}
+{% block canonical %}https://innova-ecommerce.onrender.com/{% endblock %}
+
+{% block structured_data %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "InNovaEcom",
+  "url": "https://innova-ecommerce.onrender.com/",
+  "potentialAction": {
+    "@type": "SearchAction",
+    "target": "https://innova-ecommerce.onrender.com/produtos?q={search_term_string}",
+    "query-input": "required name=search_term_string"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "InNovaEcom",
+  "url": "https://innova-ecommerce.onrender.com/",
+  "brand": {
+    "@type": "Brand",
+    "name": "InNovaIdeia"
+  }
+}
+</script>
+{% endblock %}
+
 {% block extra_css %}
 <style>
 .storefront-hero{position:relative;overflow:hidden;isolation:isolate;border-radius:0 0 2rem 2rem;background:linear-gradient(118deg,#101b38 0%,#172b55 52%,#314c85 100%)}
@@ -20,13 +52,113 @@
 @media(max-width:767.98px){.storefront-hero{border-radius:0 0 1.4rem 1.4rem}.hero-visual{min-height:260px;margin-top:1.5rem}.hero-bag{width:10rem;height:10rem;font-size:4rem}.hero-orbit{width:17rem}.hero-float.one{right:2%}.hero-float.two{left:2%}.store-section{padding-block:3rem}}
 </style>
 {% endblock %}
+
 {% block content %}
-<section class="storefront-hero text-white"><div class="container py-5 py-lg-6"><div class="row align-items-center g-4 py-lg-4">
-<div class="col-lg-6"><div class="hero-copy"><span class="hero-kicker mb-4"><i class="fa-solid fa-sparkles"></i> InNovaEcom • uma nova forma de comprar</span><h1 class="hero-title mb-4">Descubra. Escolha. <span>Receba.</span></h1><p class="hero-lead mb-4">Uma experiência de compra simples, organizada e segura. Encontre produtos para o seu dia a dia em poucos cliques.</p><div class="d-flex flex-wrap gap-3"><a href="/produtos" class="btn btn-lg px-4 py-3 rounded-pill" style="background:#7de3cf;color:#10243d;font-weight:800"><i class="fa-solid fa-bag-shopping me-2"></i>Explorar produtos</a><a href="#categorias" class="btn btn-lg btn-outline-light px-4 py-3 rounded-pill">Conhecer categorias <i class="fa-solid fa-arrow-down ms-1"></i></a></div><div class="d-flex flex-wrap gap-4 mt-4 pt-2 small text-white-50"><span><i class="fa-solid fa-shield-halved me-2 text-info"></i>Compra protegida</span><span><i class="fa-solid fa-mobile-screen me-2 text-info"></i>Experiência responsiva</span></div></div></div>
-<div class="col-lg-6"><div class="hero-visual" aria-hidden="true"><div class="hero-orbit"><div class="hero-bag"><i class="fa-solid fa-bag-shopping"></i></div></div><div class="hero-float one"><small>Seu próximo achado</small><strong>Está a um clique</strong></div><div class="hero-float two"><i class="fa-solid fa-heart me-2" style="color:#7de3cf"></i><strong>Escolha com praticidade</strong><small>Do catálogo ao checkout</small></div></div></div>
-</div></div></section>
-<section class="container store-section pb-0" id="categorias"><div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4"><div><div class="section-eyebrow mb-2">Explore do seu jeito</div><h2 class="section-heading mb-0">Encontre por categoria</h2></div><a href="/produtos" class="btn btn-outline-primary rounded-pill px-3">Ver catálogo completo <i class="fa-solid fa-arrow-right ms-1"></i></a></div><div class="row g-3" id="categoriesGrid"><div class="col-12 text-muted">Carregando categorias...</div></div></section>
-<section class="container store-section" id="destaques"><div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4"><div><div class="section-eyebrow mb-2">Seleção da loja</div><h2 class="section-heading mb-0">Produtos em destaque</h2><p class="text-muted mb-0 mt-2">Confira algumas opções disponíveis no catálogo.</p></div><a href="/produtos" class="btn btn-primary rounded-pill px-4">Ver todos os produtos <i class="fa-solid fa-arrow-right ms-1"></i></a></div><div class="row g-4" id="featuredProducts"><div class="col-12 text-muted">Carregando produtos...</div></div></section>
-<section class="container mb-5"><div class="value-strip row g-0"><div class="col-md-4"><div class="value-item"><i class="fa-solid fa-box-open"></i><div><strong>Catálogo organizado</strong><small>Produtos em um só lugar</small></div></div></div><div class="col-md-4"><div class="value-item"><i class="fa-solid fa-cart-shopping"></i><div><strong>Carrinho sincronizado</strong><small>Seus itens vinculados à conta</small></div></div></div><div class="col-md-4"><div class="value-item"><i class="fa-solid fa-lock"></i><div><strong>Checkout protegido</strong><small>Pagamento em ambiente seguro</small></div></div></div></div></section>
-<section class="container mb-5"><div class="home-cta p-4 p-lg-5"><div class="row align-items-center g-3"><div class="col-lg-8"><div class="section-eyebrow mb-2">Sua próxima compra começa aqui</div><h2 class="fw-bold mb-2" style="letter-spacing:-.04em">Praticidade em cada etapa.</h2><p class="mb-0">Navegue pelo catálogo e encontre o que procura sem complicação.</p></div><div class="col-lg-4 text-lg-end"><a href="/produtos" class="btn btn-dark btn-lg rounded-pill px-4">Começar a explorar <i class="fa-solid fa-arrow-right ms-2"></i></a></div></div></div></section>
+<section class="storefront-hero text-white">
+  <div class="container py-5 py-lg-6">
+    <div class="row align-items-center g-4 py-lg-4">
+      <div class="col-lg-6">
+        <div class="hero-copy">
+          <span class="hero-kicker mb-4"><i class="fa-solid fa-sparkles"></i> InNovaEcom • uma nova forma de comprar</span>
+          <h1 class="hero-title mb-4">Descubra. Escolha. <span>Receba.</span></h1>
+          <p class="hero-lead mb-4">Uma experiência de compra online simples, organizada e segura. Encontre produtos selecionados para o seu dia a dia em poucos cliques.</p>
+          <div class="d-flex flex-wrap gap-3">
+            <a href="/produtos" class="btn btn-lg px-4 py-3 rounded-pill" style="background:#7de3cf;color:#10243d;font-weight:800"><i class="fa-solid fa-bag-shopping me-2"></i>Explorar produtos</a>
+            <a href="#categorias" class="btn btn-lg btn-outline-light px-4 py-3 rounded-pill">Conhecer categorias <i class="fa-solid fa-arrow-down ms-1"></i></a>
+          </div>
+          <div class="d-flex flex-wrap gap-4 mt-4 pt-2 small text-white-50">
+            <span><i class="fa-solid fa-shield-halved me-2 text-info"></i>Compra protegida</span>
+            <span><i class="fa-solid fa-mobile-screen me-2 text-info"></i>Experiência responsiva</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-orbit"><div class="hero-bag"><i class="fa-solid fa-bag-shopping"></i></div></div>
+          <div class="hero-float one"><small>Seu próximo achado</small><strong>Está a um clique</strong></div>
+          <div class="hero-float two"><i class="fa-solid fa-heart me-2" style="color:#7de3cf"></i><strong>Escolha com praticidade</strong><small>Do catálogo ao checkout</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="container store-section pb-0" id="categorias">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <div class="section-eyebrow mb-2">Explore do seu jeito</div>
+      <h2 class="section-heading mb-0">Encontre por categoria</h2>
+    </div>
+    <a href="/produtos" class="btn btn-outline-primary rounded-pill px-3">Ver catálogo completo <i class="fa-solid fa-arrow-right ms-1"></i></a>
+  </div>
+  <div class="row g-3" id="categoriesGrid">
+    {% if categories is defined and categories %}
+      {% for cat in categories %}
+        <div class="col-6 col-md-4 col-lg-3">
+          <a href="/categorias/{{ cat.slug }}" class="category-tile">
+            <div class="category-icon"><i class="fa-solid fa-layer-group"></i></div>
+            <span>{{ cat.name }}</span>
+          </a>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="col-12 text-muted">Carregando categorias...</div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="container store-section" id="destaques">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <div class="section-eyebrow mb-2">Seleção da loja</div>
+      <h2 class="section-heading mb-0">Produtos em destaque</h2>
+      <p class="text-muted mb-0 mt-2">Confira algumas opções disponíveis no catálogo.</p>
+    </div>
+    <a href="/produtos" class="btn btn-primary rounded-pill px-4">Ver todos os produtos <i class="fa-solid fa-arrow-right ms-1"></i></a>
+  </div>
+  <div class="row g-4" id="featuredProducts">
+    {% if featured_products is defined and featured_products %}
+      {% for product in featured_products %}
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="card h-100 border-0 shadow-sm">
+            {% if product.image_url %}
+              <img src="{{ product.image_url }}" class="card-img-top" alt="{{ product.name }}" loading="lazy">
+            {% endif %}
+            <div class="card-body d-flex flex-column">
+              <h3 class="h6 card-title mb-2">
+                <a href="/produtos/{{ product.slug }}" class="text-decoration-none text-reset">{{ product.name }}</a>
+              </h3>
+              <p class="fw-bold text-primary mt-auto mb-0">R$ {{ "%.2f"|format(product.price)|replace(".", ",") }}</p>
+            </div>
+          </article>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="col-12 text-muted">Carregando produtos...</div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="container mb-5">
+  <div class="value-strip row g-0">
+    <div class="col-md-4"><div class="value-item"><i class="fa-solid fa-box-open"></i><div><strong>Catálogo organizado</strong><small>Produtos em um só lugar</small></div></div></div>
+    <div class="col-md-4"><div class="value-item"><i class="fa-solid fa-cart-shopping"></i><div><strong>Carrinho sincronizado</strong><small>Seus itens vinculados à conta</small></div></div></div>
+    <div class="col-md-4"><div class="value-item"><i class="fa-solid fa-lock"></i><div><strong>Checkout protegido</strong><small>Pagamento em ambiente seguro</small></div></div></div>
+  </div>
+</section>
+
+<section class="container mb-5">
+  <div class="home-cta p-4 p-lg-5">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-8">
+        <div class="section-eyebrow mb-2">Sua próxima compra começa aqui</div>
+        <h2 class="fw-bold mb-2" style="letter-spacing:-.04em">Praticidade em cada etapa.</h2>
+        <p class="mb-0">Navegue pelo catálogo e encontre o que procura sem complicação.</p>
+      </div>
+      <div class="col-lg-4 text-lg-end">
+        <a href="/produtos" class="btn btn-dark btn-lg rounded-pill px-4">Começar a explorar <i class="fa-solid fa-arrow-right ms-2"></i></a>
+      </div>
+    </div>
+  </div>
+</section>
 {% endblock %}
