@@ -61,19 +61,20 @@ divergir do custo real da etiqueta.
 No detalhe de um pedido **pago** com entrega Melhor Envio, o admin tem o
 botão **Gerar etiqueta**: a loja insere o envio no carrinho
 (`POST /api/v2/me/cart`), compra debitando a Melhor Carteira
-(`POST /api/v2/me/shipment/checkout`), gera
-(`POST /api/v2/me/shipment/generate`), obtém o link privado de impressão
-(`POST /api/v2/me/shipment/print`) e consulta o rastreio
-(`POST /api/v2/me/shipment/tracking`). Contratos conforme
-<https://docs.melhorenvio.com.br/reference/inserir-fretes-no-carrinho> e
-páginas vizinhas de compra/geração/impressão/rastreio. Segundo clique não
-compra de novo (idempotência por `etiqueta_id`).
+(`POST /api/v2/me/shipment/checkout`) e solicita a geração
+(`POST /api/v2/me/shipment/generate`). A geração é assíncrona: a primeira
+requisição persiste a etapa `gerada` e termina sem solicitar o PDF.
+Aguarde alguns minutos e clique em **Obter PDF da etiqueta** para solicitar
+a impressão (`POST /api/v2/me/shipment/print`) e consultar o rastreio
+(`POST /api/v2/me/shipment/tracking`). Se o PDF ainda não estiver pronto,
+a etapa fica salva e uma nova tentativa não repete a compra nem a geração.
+Contratos conforme a documentação oficial do Melhor Envio.
 
 Pré-requisitos:
 
-1. **Migration antes do merge/deploy** (banco existente):
-   `migrations/manual/20261223_add_etiqueta_melhor_envio.sql` no Neon —
-   o código novo seleciona as colunas novas e quebra sem elas.
+1. As colunas de etiqueta devem existir em `pedidos`. O deploy atualizado
+   executa as migrations pendentes de `migrations/manual/` antes de iniciar
+   o Gunicorn; confira `docs/migrations.md` e faça backup do Neon.
 2. Token com escopos extras além de `shipping-calculate`: `cart-write`,
    `shipping-checkout`, `shipping-generate`, `shipping-print`,
    `shipping-tracking`. Inclua também `cart-read` caso a integração passe
