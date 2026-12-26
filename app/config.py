@@ -83,7 +83,7 @@ class Config:
     ]
 
     RATELIMIT_ENABLED = os.environ.get("RATELIMIT_ENABLED", "true").lower() == "true"
-    RATELIMIT_DEFAULT = os.environ.get("RATE_LIMIT_DEFAULT", "200 per day, 50 per hour")
+    RATELIMIT_DEFAULT = os.environ.get("RATE_LIMIT_DEFAULT", "300 per hour")
     RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
 
     DEFAULT_SHIPPING_COST = float(os.environ.get("DEFAULT_SHIPPING_COST", "15.00"))

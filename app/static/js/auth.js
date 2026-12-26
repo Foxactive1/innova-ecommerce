@@ -23,9 +23,12 @@
 
     const parseResponse = async (response) => {
         try {
-            return await response.json();
+            const data = await response.json();
+            if (data && typeof data === "object") data._status = response.status;
+            return data;
         } catch {
-            return { success: false, message: "Resposta inválida do servidor." };
+            return { success: false, _status: response.status,
+                     message: "Resposta inválida do servidor." };
         }
     };
 
@@ -66,11 +69,11 @@
         return data.data;
     };
 
-    const register = async (nome, email, senha) => {
+    const register = async (nome, email, senha, telefone, cpfCnpj) => {
         const response = await fetch("/api/auth/registro", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ nome, email, senha })
+            body: JSON.stringify({ nome, email, senha, telefone, cpf_cnpj: cpfCnpj })
         });
         const data = await parseResponse(response);
         if (!response.ok || !data.success) {

@@ -59,6 +59,11 @@
             if (!response || !response.success) {
                 throw new Error(response?.message || "Não foi possível atualizar o carrinho.");
             }
+            // Carrinho mudou: a chave de idempotência do checkout anterior
+            // não vale para a nova compra.
+            if ((options.method || "GET").toUpperCase() !== "GET") {
+                sessionStorage.removeItem("innovaecom_checkout_key");
+            }
             return response.data;
         }
 

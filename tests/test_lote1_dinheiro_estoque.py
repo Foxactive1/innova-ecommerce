@@ -114,7 +114,7 @@ def test_etiqueta_falha_apos_compra_retoma_sem_recomprar(app, client, monkeypatc
     with app.app_context():
         admin = _usuario("admin@example.test", admin=True)
         cliente = db.session.get(Usuario, cliente_id)
-        cliente.cpf = "12345678901"
+        cliente.cpf = "52998224725"
         cliente.telefone = "11988887777"
         pedido = db.session.get(Pedido, pedido_id)
         pedido.tipo_frete = "Correios PAC"

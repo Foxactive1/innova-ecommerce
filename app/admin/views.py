@@ -26,7 +26,10 @@ from app.models.configuracao_sistema import ConfiguracaoSistema
 from app.models.cupom import Cupom
 from app.models.imagem_produto import ImagemProduto
 from app.models.log_pedido import LogPedido
-from app.utils.validators import validate_email, validate_password_strength
+from app.utils.validators import (
+    somente_digitos, validate_documento, validate_email,
+    validate_password_strength, validate_phone,
+)
 
 
 
@@ -54,15 +57,32 @@ def _slug_unico(modelo, base, ignorar_id=None):
 
 
 def _decimal_form(campo, obrigatorio=False):
-    bruto = (request.form.get(campo) or "").strip()
+    """Decimal de formulário aceitando pt-BR sem ler milhar como decimal.
+
+    "1.234,56" e "1.234" (milhar) viram 1234; "12,34" e "12.34" viram
+    12.34. Antes, "1.234" era lido como 1,23 (preço 1000x menor).
+    """
+    bruto = (request.form.get(campo) or "").strip().replace(" ", "")
     if not bruto:
         if obrigatorio:
             raise ValueError(f"Informe o campo {campo}.")
         return None
+    texto = bruto
+    if "," in texto and "." in texto:
+        # pt-BR completo: ponto é milhar, vírgula é decimal.
+        texto = texto.replace(".", "").replace(",", ".")
+    elif "," in texto:
+        texto = texto.replace(",", ".")
+    elif texto.count(".") > 1 or (
+        texto.count(".") == 1
+        and len(texto.rsplit(".", 1)[1]) == 3
+        and texto.rsplit(".", 1)[0].lstrip("-").isdigit()
+        and texto.rsplit(".", 1)[1].isdigit()
+    ):
+        # Só pontos em padrão de milhar: "1.234" / "1.234.567".
+        texto = texto.replace(".", "")
     try:
-        return Decimal(bruto.replace(".", "").replace(",", ".")
-                       if "," in bruto and "." in bruto
-                       else bruto.replace(",", ".")).quantize(Decimal("0.01"))
+        return Decimal(texto).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         raise ValueError(f"Valor inválido no campo {campo}.")
 
@@ -248,7 +268,17 @@ def detalhe_pedido(pedido_id):
     if not pedido:
         flash('Pedido não encontrado.', 'danger')
         return redirect(url_for('admin.pedidos'))
-    return render_template('admin/pedido_detalhe.html', pedido=pedido)
+    # Campo de documento aparece também quando o CPF salvo é legado
+    # inválido (tamanho errado), senão a etiqueta fica impossível.
+    cpf_digitos = re.sub(r'\D', '', (pedido.usuario.cpf if pedido.usuario else '') or '')
+    telefone_digitos = somente_digitos(
+        pedido.usuario.telefone if pedido.usuario else ''
+    )
+    return render_template(
+        'admin/pedido_detalhe.html', pedido=pedido,
+        documento_destinatario_invalido=not validate_documento(cpf_digitos),
+        telefone_destinatario_invalido=not validate_phone(telefone_digitos),
+    )
 
 # =========================================================
 # CATEGORIAS
@@ -307,6 +337,11 @@ def configuracoes():
                 bruto = (request.form.get(chave) or '').strip()
                 if tipo == 'float':
                     valor = _decimal_form(chave, obrigatorio=True)
+                    if chave == 'frete.gratis_acima_de' and valor <= 0:
+                        raise ValueError(
+                            'Frete grátis acima de deve ser maior que zero '
+                            '(0 liberaria frete grátis para todos).'
+                        )
                     if valor < 0:
                         raise ValueError('Os valores de frete não podem ser negativos.')
                     valores[chave] = str(valor)
@@ -719,6 +754,12 @@ def _cupom_valores(cupom=None):
         'data_fim': cupom.data_fim.strftime('%Y-%m-%dT%H:%M'),
         'limite_uso': cupom.limite_uso if cupom.limite_uso is not None else '',
         'limite_por_usuario': cupom.limite_por_usuario,
+        'produtos_ids': ', '.join(
+            str(i) for i in sorted(Cupom._ids(cupom.produtos_ids))
+        ),
+        'categorias_ids': ', '.join(
+            str(i) for i in sorted(Cupom._ids(cupom.categorias_ids))
+        ),
         'ativo': 'on' if cupom.ativo else '',
     }
 
@@ -731,6 +772,26 @@ def _data_form(campo):
         return datetime.strptime(bruto, '%Y-%m-%dT%H:%M').replace(tzinfo=timezone.utc)
     except ValueError:
         raise ValueError(f'Data inválida no campo {campo}.')
+
+
+def _ids_form(campo, rotulo):
+    """IDs separados por vírgula -> lista de ints únicos (None se vazio)."""
+    bruto = (request.form.get(campo) or '').strip()
+    if not bruto:
+        return None
+    ids = []
+    for parte in bruto.split(','):
+        parte = parte.strip()
+        if not parte:
+            continue
+        if not parte.isdigit() or int(parte) <= 0:
+            raise ValueError(
+                f'IDs de {rotulo} inválidos: informe números inteiros '
+                'positivos separados por vírgula.'
+            )
+        if int(parte) not in ids:
+            ids.append(int(parte))
+    return ids or None
 
 
 def _salvar_cupom(cupom):
@@ -770,6 +831,8 @@ def _salvar_cupom(cupom):
     cupom.data_fim = fim
     cupom.limite_uso = _int_form('limite_uso', minimo=1)
     cupom.limite_por_usuario = _int_form('limite_por_usuario', padrao=1, minimo=1)
+    cupom.produtos_ids = _ids_form('produtos_ids', 'produtos')
+    cupom.categorias_ids = _ids_form('categorias_ids', 'categorias')
     cupom.ativo = _check('ativo')
     db.session.add(cupom)
     db.session.commit()
@@ -1008,9 +1071,37 @@ def gerar_etiqueta_admin(pedido_id):
             flash('Documento do destinatário inválido: informe CPF (11 dígitos) '
                   'ou CNPJ (14 dígitos).', 'warning')
             return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
-        if documento and pedido.usuario and not pedido.usuario.cpf:
-            pedido.usuario.cpf = documento
+        cpf_atual = re.sub(
+            r'\D', '', (pedido.usuario.cpf if pedido.usuario else '') or ''
+        )
+        if documento and not validate_documento(documento):
+            flash('Documento do destinatário inválido: confira os dígitos '
+                  'do CPF/CNPJ.', 'warning')
+            return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+        telefone = somente_digitos(request.form.get('telefone_destinatario'))
+        if telefone and not validate_phone(telefone):
+            flash('Telefone do destinatário inválido: informe DDD + número.',
+                  'warning')
+            return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
+        if pedido.usuario:
+            if documento and not validate_documento(cpf_atual):
+                # Grava por cima de CPF legado inválido; válido não é trocado.
+                pedido.usuario.cpf = documento
+            if telefone and not validate_phone(pedido.usuario.telefone):
+                pedido.usuario.telefone = telefone
             db.session.commit()
+        # Validação local antes de chamar o Melhor Envio.
+        faltando = []
+        if not pedido.usuario or not validate_documento(pedido.usuario.cpf):
+            faltando.append('documento')
+        if not pedido.usuario or not validate_phone(pedido.usuario.telefone):
+            faltando.append('telefone')
+        if faltando:
+            flash(
+                'Destinatário incompleto para etiqueta: '
+                + ', '.join(faltando) + '.', 'warning',
+            )
+            return redirect(url_for('admin.detalhe_pedido', pedido_id=pedido.id))
 
     def _gravar_etapa(etiqueta_id, etapa, url=None):
         """Persiste a etapa com lock curto e revalidação."""

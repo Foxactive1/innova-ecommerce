@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from flask import Blueprint, current_app, request
 from sqlalchemy.exc import IntegrityError
 
-from app.extensions import db
+from app.extensions import db, limiter
 from app.models.asaas_webhook_event import AsaasWebhookEvent
 from app.models.pedido import Pedido
 from app.services.pedido_service import PedidoService
@@ -27,6 +27,7 @@ PAYMENT_EVENTS = {
 
 
 @webhooks_bp.route("/asaas", methods=["POST"])
+@limiter.exempt
 def asaas_webhook():
     expected = current_app.config.get("ASAAS_WEBHOOK_TOKEN", "")
     received = request.headers.get("asaas-access-token", "")

@@ -41,6 +41,9 @@
                     <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><strong>R$ {{ '%.2f'|format(pedido.subtotal) }}</strong></div>
                     <div class="d-flex justify-content-between mb-2"><span>Frete</span><strong>R$ {{ '%.2f'|format(pedido.frete) }}</strong></div>
                     <div class="d-flex justify-content-between mb-2"><span>Desconto</span><strong>R$ {{ '%.2f'|format(pedido.desconto) }}</strong></div>
+                    {% if pedido.desconto_frete and pedido.desconto_frete > 0 %}
+                    <div class="d-flex justify-content-between mb-2 text-muted"><span>Frete grátis concedido (auditoria)</span><strong>R$ {{ '%.2f'|format(pedido.desconto_frete) }}</strong></div>
+                    {% endif %}
                     <hr>
                     <div class="d-flex justify-content-between fs-5"><strong>Total</strong><strong>R$ {{ '%.2f'|format(pedido.total) }}</strong></div>
                     <hr>
@@ -111,11 +114,18 @@
                     {% elif pedido.status_pagamento in ['pago','confirmado'] and pedido.frete_servico_id and pedido.frete_servico_id.isdigit() %}
                     <form method="post" action="{{ url_for('admin.gerar_etiqueta_admin', pedido_id=pedido.id) }}" onsubmit="return confirm('Comprar e gerar a etiqueta deste pedido no Melhor Envio? O valor será debitado da Melhor Carteira.');">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        {% if not pedido.usuario or not pedido.usuario.cpf %}
+                        {% if documento_destinatario_invalido %}
                         <div class="mb-2">
                             <label class="form-label" for="documentoDestinatario">CPF/CNPJ do destinatário</label>
                             <input class="form-control" id="documentoDestinatario" name="documento_destinatario" inputmode="numeric" placeholder="Somente números" required>
-                            <div class="form-text">O cliente não tem documento salvo; ele ficará gravado no cadastro.</div>
+                            <div class="form-text">O cliente não tem documento válido salvo; ele ficará gravado no cadastro.</div>
+                        </div>
+                        {% endif %}
+                        {% if telefone_destinatario_invalido %}
+                        <div class="mb-2">
+                            <label class="form-label" for="telefoneDestinatario">Telefone/WhatsApp do destinatário</label>
+                            <input class="form-control" id="telefoneDestinatario" name="telefone_destinatario" inputmode="tel" placeholder="DDD + número" required>
+                            <div class="form-text">O cliente não tem telefone válido salvo; ele ficará gravado no cadastro.</div>
                         </div>
                         {% endif %}
                         <button class="btn btn-primary w-100" type="submit"><i class="fa-solid fa-tag me-1"></i>Gerar etiqueta</button>

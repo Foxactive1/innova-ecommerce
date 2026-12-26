@@ -2,6 +2,7 @@
 from app.extensions import db
 from app.models.usuario import Usuario
 from app.models.endereco import Endereco
+from app.utils.validators import somente_digitos, validate_documento, validate_phone
 
 class UsuarioService:
     @staticmethod
@@ -16,13 +17,26 @@ class UsuarioService:
             return None, "Usuário não encontrado"
         
         if 'nome' in dados:
-            nome = dados['nome'].strip()
+            nome = str(dados['nome'] or '').strip()
             if len(nome) < 2:
                 return None, "Nome deve ter pelo menos 2 caracteres"
             usuario.nome = nome
         
         if 'telefone' in dados:
-            usuario.telefone = dados['telefone']
+            telefone = somente_digitos(dados['telefone'])
+            if not validate_phone(telefone):
+                return None, "Informe um telefone/WhatsApp válido com DDD"
+            usuario.telefone = telefone
+
+        documento = dados.get('cpf_cnpj') or dados.get('cpf')
+        if documento:
+            documento = somente_digitos(documento)
+            if not validate_documento(documento):
+                return None, "Informe um CPF ou CNPJ válido"
+            dono = Usuario.query.filter_by(cpf=documento).first()
+            if dono and dono.id != usuario.id:
+                return None, "Este CPF/CNPJ já está cadastrado em outra conta"
+            usuario.cpf = documento
         
         if 'data_nascimento' in dados:
             from datetime import datetime

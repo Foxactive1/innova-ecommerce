@@ -11,17 +11,48 @@ SERVICO_RETIRADA = "retirada"
 SERVICO_PADRAO = "padrao"
 
 
+def _config_decimal(chave, padrao, *, minimo=None, minimo_exclusivo=False):
+    """Config de frete do banco com fallback seguro.
+
+    Valor ausente, vazio, não numérico ou fora da faixa (ex.:
+    ``frete.gratis_acima_de`` NULL ou 0, que zeraria o frete de todo
+    mundo) cai no padrão com log, em vez de derrubar o checkout com
+    InvalidOperation ou liberar frete grátis geral.
+    """
+    try:
+        bruto = ConfiguracaoSistema.get(chave, padrao)
+        valor = Decimal(str(bruto))
+    except Exception:
+        current_app.logger.warning(
+            "Configuração %s inválida; usando padrão %s.", chave, padrao,
+        )
+        return Decimal(str(padrao))
+    if minimo is not None and (
+        valor <= minimo if minimo_exclusivo else valor < minimo
+    ):
+        current_app.logger.warning(
+            "Configuração %s fora da faixa (%s); usando padrão %s.",
+            chave, valor, padrao,
+        )
+        return Decimal(str(padrao))
+    return valor
+
+
 class FreteService:
     @staticmethod
     def calcular_frete(cep_destino, peso_total=0, valor_pedido=0, aplicar_gratis=True):
         """Frete fixo configurável (fallback e comportamento histórico)."""
         if aplicar_gratis:
-            frete_gratis_minimo = ConfiguracaoSistema.get('frete.gratis_acima_de', 200.00)
-            if Decimal(str(valor_pedido)) >= Decimal(str(frete_gratis_minimo)):
+            frete_gratis_minimo = _config_decimal(
+                'frete.gratis_acima_de', '200.00',
+                minimo=Decimal('0'), minimo_exclusivo=True,
+            )
+            if Decimal(str(valor_pedido or 0)) >= frete_gratis_minimo:
                 return Decimal('0.00')
 
-        valor_fixo = ConfiguracaoSistema.get('frete.valor_fixo', 15.00)
-        frete = Decimal(str(valor_fixo))
+        frete = _config_decimal(
+            'frete.valor_fixo', '15.00', minimo=Decimal('0'),
+        )
 
         # Adicional por peso (R$ 1 por kg acima de 1kg)
         peso = Decimal(str(peso_total or 0))
@@ -49,9 +80,10 @@ class FreteService:
         do Melhor Envio: cai para a opção fixa única, como antes.
         """
         subtotal = Decimal(str(subtotal or 0))
-        gratis_minimo = Decimal(str(
-            ConfiguracaoSistema.get('frete.gratis_acima_de', 200.00)
-        ))
+        gratis_minimo = _config_decimal(
+            'frete.gratis_acima_de', '200.00',
+            minimo=Decimal('0'), minimo_exclusivo=True,
+        )
         frete_gratis = subtotal >= gratis_minimo
 
         fonte = "fixo"
@@ -100,11 +132,15 @@ class FreteService:
 
     @staticmethod
     def escolher_opcao(cotacao, servico_id):
-        """Opção escolhida pelo cliente; sem escolha válida, a entrega mais barata."""
-        opcoes = cotacao["opcoes"]
-        if servico_id:
-            for opcao in opcoes:
-                if str(opcao["servico_id"]) == str(servico_id):
-                    return opcao
-        entregas = [o for o in opcoes if o["servico_id"] != SERVICO_RETIRADA]
-        return entregas[0] if entregas else opcoes[0]
+        """Opção escolhida pelo cliente, ou None se ausente/inválida.
+
+        Nunca troca em silêncio pela entrega mais barata: cobrar uma
+        opção que o cliente não viu/selecionou gera total diferente do
+        exibido. Quem chama recusa e pede nova cotação/seleção.
+        """
+        if servico_id is None or str(servico_id).strip() == "":
+            return None
+        for opcao in cotacao["opcoes"]:
+            if str(opcao["servico_id"]) == str(servico_id):
+                return opcao
+        return None

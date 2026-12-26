@@ -37,6 +37,27 @@
                         
                         <div class="row">
                             <div class="col-md-6 mb-3">
+                                <label for="telefone" class="form-label fw-semibold">Telefone/WhatsApp *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fa-solid fa-phone"></i></span>
+                                    <input type="tel" class="form-control" id="telefone" name="telefone" required
+                                           placeholder="(16) 99999-8888" autocomplete="tel" inputmode="tel">
+                                </div>
+                                <div class="form-text">Com DDD — usado na entrega do pedido</div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="cpfCnpj" class="form-label fw-semibold">CPF/CNPJ *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fa-solid fa-id-card"></i></span>
+                                    <input type="text" class="form-control" id="cpfCnpj" name="cpfCnpj" required
+                                           placeholder="000.000.000-00" autocomplete="off" inputmode="numeric">
+                                </div>
+                                <div class="form-text">Necessário para pagamento e etiqueta</div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
                                 <label for="senha" class="form-label fw-semibold">Senha *</label>
                                 <div class="input-group">
                                     <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
@@ -160,6 +181,24 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
+    // Máscaras leves de telefone e CPF/CNPJ
+    const mascara = (input, formatar) => input.addEventListener('input', () => {
+        input.value = formatar(input.value.replace(/\D/g, ''));
+    });
+    mascara(document.getElementById('telefone'), (d) => {
+        d = d.slice(0, 11);
+        if (d.length > 6) return '(' + d.slice(0,2) + ') ' + d.slice(2, d.length - 4) + '-' + d.slice(-4);
+        if (d.length > 2) return '(' + d.slice(0,2) + ') ' + d.slice(2);
+        return d;
+    });
+    mascara(document.getElementById('cpfCnpj'), (d) => {
+        d = d.slice(0, 14);
+        if (d.length <= 11) {
+            return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+        }
+        return d.replace(/(\d{2})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1/$2').replace(/(\d{4})(\d{1,2})$/, '$1-$2');
+    });
+
     // Event listeners
     senhaInput.addEventListener('input', function() {
         checkPasswordStrength(this.value);
@@ -174,10 +213,20 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const nome = document.getElementById('nome').value.trim();
         const email = document.getElementById('email').value.trim();
+        const telefone = document.getElementById('telefone').value.replace(/\D/g, '');
+        const cpfCnpj = document.getElementById('cpfCnpj').value.replace(/\D/g, '');
         const senha = senhaInput.value;
         const termos = document.getElementById('termos').checked;
         
         // Validações
+        if (![10, 11].includes(telefone.length)) {
+            showMessage('Informe um telefone/WhatsApp válido com DDD!', 'error');
+            return;
+        }
+        if (![11, 14].includes(cpfCnpj.length)) {
+            showMessage('Informe um CPF ou CNPJ válido!', 'error');
+            return;
+        }
         if (!nome || !email || !senha) {
             showMessage('Por favor, preencha todos os campos obrigatórios!', 'error');
             return;
@@ -214,7 +263,7 @@ document.addEventListener('DOMContentLoaded', function() {
         try {
             // Usar o método register do app se disponível
             if (window.app && typeof window.app.register === 'function') {
-                const success = await window.app.register(nome, email, senha);
+                const success = await window.app.register(nome, email, senha, telefone, cpfCnpj);
                 if (success) {
                     registerForm.reset();
                     passwordStrength.style.width = '0%';
@@ -229,7 +278,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const response = await fetch('/api/auth/registro', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ nome, email, senha })
+                    body: JSON.stringify({ nome, email, senha, telefone, cpf_cnpj: cpfCnpj })
                 });
                 
                 const data = await response.json();

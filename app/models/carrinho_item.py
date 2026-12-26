@@ -20,7 +20,7 @@ class CarrinhoItem(BaseModel):
 
     @property
     def subtotal(self):
-        return self.quantidade * self.preco_unitario
+        return (self.quantidade or 0) * (self.preco_unitario or Decimal('0.00'))
 
     def atualizar_preco(self):
         if self.produto:
@@ -31,8 +31,8 @@ class CarrinhoItem(BaseModel):
         data.update({
             'produto_id': self.produto_id,
             'produto': self.produto.to_dict() if self.produto else None,
-            'quantidade': self.quantidade,
-            'preco_unitario': float(self.preco_unitario),
-            'subtotal': float(self.subtotal)
+            'quantidade': self.quantidade or 0,
+            'preco_unitario': float(self.preco_unitario or 0),
+            'subtotal': float(self.subtotal or 0)
         })
         return data

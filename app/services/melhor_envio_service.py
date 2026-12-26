@@ -55,9 +55,21 @@ def _produto_payload(produto, quantidade):
 
 def _preco_decimal(valor):
     try:
-        return Decimal(str(valor)).quantize(Decimal("0.01"))
+        preco = Decimal(str(valor)).quantize(Decimal("0.01"))
     except (InvalidOperation, TypeError, ValueError):
         return None
+    return preco if preco >= 0 else None
+
+
+def _prazo_int(valor):
+    """Prazo tolerante: "3.5"/3.5 viram 4; lixo vira None (não quebra)."""
+    if valor in (None, ""):
+        return None
+    try:
+        prazo = int(round(float(str(valor).replace(",", "."))))
+    except (TypeError, ValueError):
+        return None
+    return prazo if prazo >= 0 else None
 
 
 class MelhorEnvioService:
@@ -103,6 +115,11 @@ class MelhorEnvioService:
                     )[:200]
             except ValueError:
                 pass
+            if "remetente e o destinat" in detalhe.lower():
+                detalhe += (
+                    " Use um destinatário diferente do remetente "
+                    "(a etiqueta não pode ser para você mesmo)."
+                )
             raise MelhorEnvioError(
                 f"Melhor Envio respondeu HTTP {resposta.status_code} "
                 f"em {descricao}." + (f" {detalhe}" if detalhe else "")
@@ -170,25 +187,40 @@ class MelhorEnvioService:
         for item in dados:
             if not isinstance(item, dict) or item.get("error"):
                 continue
-            preco = _preco_decimal(item.get("custom_price") or item.get("price"))
+            # Sem id não há como escolher/etiquetar: descarta em vez de
+            # gerar servico_id="None" pagável.
+            if item.get("id") in (None, ""):
+                continue
+            preco = _preco_decimal(
+                item.get("custom_price")
+                if item.get("custom_price") not in (None, "")
+                else item.get("price")
+            )
             if preco is None:
                 continue
             faixa = item.get("custom_delivery_range") or item.get("delivery_range") or {}
-            prazo_max = (
+            if not isinstance(faixa, dict):
+                faixa = {}
+            prazo_max = _prazo_int(
                 faixa.get("max")
-                or item.get("custom_delivery_time")
-                or item.get("delivery_time")
+                if faixa.get("max") not in (None, "")
+                else item.get("custom_delivery_time")
+                if item.get("custom_delivery_time") not in (None, "")
+                else item.get("delivery_time")
             )
-            prazo_min = faixa.get("min") or prazo_max
-            empresa = (item.get("company") or {}).get("name")
+            prazo_min = _prazo_int(faixa.get("min"))
+            if prazo_min is None:
+                prazo_min = prazo_max
+            empresa = (item.get("company") or {}).get("name") \
+                if isinstance(item.get("company"), dict) else None
             nome = item.get("name") or "Entrega"
             opcoes.append({
                 "servico_id": str(item.get("id")),
                 "nome": f"{empresa} {nome}".strip() if empresa else nome,
                 "transportadora": empresa,
                 "preco": preco,
-                "prazo_min": int(prazo_min) if prazo_min else None,
-                "prazo_max": int(prazo_max) if prazo_max else None,
+                "prazo_min": prazo_min,
+                "prazo_max": prazo_max,
             })
         if not opcoes:
             raise MelhorEnvioError("Nenhuma opção de frete disponível para este CEP.")
@@ -254,7 +286,9 @@ class MelhorEnvioService:
                 + ", ".join(faltando) + "."
             )
         destinatario = {
-            "nome": endereco.get("nome") or (usuario.nome if usuario else None),
+            # endereco["nome"] é o rótulo do endereço ("Casa"/"Trabalho"),
+            # nunca o destinatário da etiqueta.
+            "nome": (usuario.nome if usuario else None) or endereco.get("nome"),
             "documento": (endereco.get("documento") or endereco.get("cpf")
                           or (usuario.cpf if usuario else None)),
             "email": endereco.get("email") or (usuario.email if usuario else None),
@@ -268,6 +302,9 @@ class MelhorEnvioService:
             "cep": endereco.get("cep"),
         }
         faltando = [k for k, v in destinatario.items() if not str(v or "").strip()]
+        if len(_somente_digitos(destinatario.get("documento"))) not in (11, 14) \
+                and "documento" not in faltando:
+            faltando.append("documento")
         if faltando:
             raise MelhorEnvioError(
                 "Destinatário incompleto para etiqueta: "
