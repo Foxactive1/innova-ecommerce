@@ -76,7 +76,9 @@ Pré-requisitos:
    o código novo seleciona as colunas novas e quebra sem elas.
 2. Token com escopos extras além de `shipping-calculate`: `cart-write`,
    `shipping-checkout`, `shipping-generate`, `shipping-print`,
-   `shipping-tracking` (gere um token novo com todos e troque no Render).
+   `shipping-tracking`. Inclua também `cart-read` caso a integração passe
+   a consultar/listar o carrinho. Gere um token com os escopos necessários
+   e atualize `MELHOR_ENVIO_TOKEN` no Render.
 3. **Saldo na Melhor Carteira** suficiente; em produção, conta verificada.
 4. Remetente completo nas variáveis `MELHOR_ENVIO_REMETENTE_*` (nome,
    documento CPF/CNPJ, e-mail, telefone, logradouro, número, bairro,
