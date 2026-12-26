@@ -2,7 +2,7 @@
 
 Aplicação de e-commerce construída com Flask, SQLAlchemy, Jinja2, Bootstrap e JavaScript.
 
-> **Status:** em desenvolvimento, sem deploy de produção. Checkout Asaas (PIX/cartão hospedado), webhook, estorno administrativo, verificação de e-mail e recuperação de senha estão implementados e testados, mas o gateway permanece desativado por padrão (`ASAAS_ENABLED=false`) até a homologação Sandbox e a configuração de produção. Não habilite vendas antes disso — ver `docs/asaas-integration.md`.
+> **Status:** em homologação operacional. O fluxo Asaas (PIX/cartão hospedado), webhooks e estornos está implementado; o responsável pelo projeto informou que os testes do Asaas Sandbox foram concluídos. A ativação em produção continua condicionada às credenciais e configurações do ambiente real. A integração Melhor Envio está implementada; a geração de etiqueta foi ajustada para respeitar o processamento assíncrono da API.
 
 ## Arquitetura oficial
 
@@ -44,15 +44,23 @@ A aplicação ficará disponível em `http://127.0.0.1:5000`.
 
 ## Banco de dados e migrações
 
-As tabelas são gerenciadas por Flask-Migrate/Alembic. Não use `db.create_all()` como substituto de migrações em produção.
+As migrations operacionais do projeto ficam em `migrations/manual/*.sql` e são
+aplicadas pelo comando `aplicar-migrations`, antes do Gunicorn, no boot do
+Render. O runner mantém o histórico em `schema_migrations`, executa somente
+arquivos pendentes e interrompe o boot se alguma migration falhar.
 
 ```bash
-PYTHONPATH=. flask --app run db init
-PYTHONPATH=. flask --app run db migrate -m "initial schema"
-PYTHONPATH=. flask --app run db upgrade
+# Simular sem alterar o banco
+PYTHONPATH=. flask --app run aplicar-migrations --dry-run
+
+# Aplicar migrations pendentes
+PYTHONPATH=. flask --app run aplicar-migrations
 ```
 
-Execute `db init` apenas se o diretório de migrações ainda não existir. Revise todo SQL de migração e faça backup antes de aplicar alterações em bancos que já contenham dados.
+O `create-db` cria tabelas ausentes, mas não substitui migrations em bancos
+existentes. Faça backup do Neon antes de qualquer alteração de schema. Consulte
+`docs/migrations.md` para o comportamento, a ordem e o rollback.
+
 
 ## Testes
 
@@ -71,17 +79,20 @@ Defina no provedor de hospedagem:
 
 - `FLASK_ENV=production`
 - `SECRET_KEY` e `JWT_SECRET_KEY` fortes, diferentes entre si e com pelo menos 32 caracteres.
-- `DATABASE_URL` apontando para PostgreSQL, com as migrations manuais de `migrations/manual/` aplicadas após backup.
+- `DATABASE_URL` apontando para PostgreSQL; o Start Command executa automaticamente as migrations pendentes antes de iniciar o Gunicorn.
 - `CORS_ORIGINS` com os domínios reais da aplicação.
 - Para pagamentos: variáveis `ASAAS_*` conforme `docs/asaas-integration.md` (chave com `PAYMENT:READ` incluída).
 - Para frete: cotação Melhor Envio com variáveis `MELHOR_ENVIO_*` conforme `docs/frete-melhor-envio.md` (desativada por padrão; fallback para o frete fixo).
 - Para e-mails: variáveis `MAIL_*` e `PUBLIC_BASE_URL` (seção abaixo).
 
-Comando de inicialização recomendado:
+Comando de inicialização do Render (preservar esta ordem):
 
 ```bash
-gunicorn --workers 2 --threads 4 --bind 0.0.0.0:$PORT run:app
+PYTHONPATH=. flask --app run create-db && PYTHONPATH=. flask --app run aplicar-migrations && PYTHONPATH=. flask --app run seed-db && gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT run:app
 ```
+
+Não aumente o número de workers sem configurar armazenamento compartilhado
+(Redis) para cache e rate limit.
 
 Não publique `.env`, chaves, senhas, dumps ou arquivos de banco. Configure backup e monitore logs.
 
@@ -104,9 +115,9 @@ funcionando e a ausência é registrada em log. Páginas: `/verificar-email/<tok
 
 ## Fluxos ainda pendentes
 
-1. Homologação Sandbox do Asaas e deploy de produção (checklist em `docs/asaas-integration.md`).
-2. Regras completas de cupons por usuário e concorrência de uso.
-3. Migrações versionadas (Alembic) e validação de esquema no PostgreSQL de produção — hoje há migrations manuais em `migrations/manual/`.
+1. Homologação operacional do Melhor Envio: compra, geração assíncrona e obtenção do PDF no ambiente configurado.
+2. Conferência do Start Command no serviço Render já existente (Blueprint ou Web Service manual).
+3. Validar migrations pendentes no Neon com backup e `aplicar-migrations --dry-run` antes do primeiro boot atualizado.
 4. Revisão jurídica e operacional de Política de Privacidade, Termos e LGPD.
 5. Remoção dos módulos legados da raiz, após confirmar que nenhuma integração externa os utiliza.
 
