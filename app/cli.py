@@ -94,3 +94,26 @@ def register_commands(app):
 
         total = PedidoService.expirar_pedidos(limite=500)
         click.echo(f"Pedidos expirados: {total}")
+
+
+    import click as _click
+
+    @app.cli.command("aplicar-migrations")
+    @_click.option("--dry-run", is_flag=True,
+                   help="Lista as migrations pendentes sem aplicar.")
+    @_click.option("--diretorio", default=None,
+                   help="Pasta das migrations (default: migrations/manual/).")
+    def aplicar_migrations_cmd(dry_run, diretorio):
+        """Aplica migrations SQL pendentes de migrations/manual/.
+
+        Roda no boot (Start Command), antes do gunicorn. Falha em
+        qualquer migration interrompe o boot (exit != 0) para não subir
+        código sem o schema correspondente. Ver docs/migrations.md.
+        """
+        from app.migrations_runner import MigrationError, aplicar_migrations
+
+        try:
+            aplicar_migrations(diretorio=diretorio, dry_run=dry_run,
+                               echo=_click.echo)
+        except MigrationError as exc:
+            raise _click.ClickException(str(exc))
