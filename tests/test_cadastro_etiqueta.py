@@ -196,6 +196,12 @@ def test_admin_etiqueta_com_telefone_informado(app, client, monkeypatch):
     resposta = client.post(f"/admin/pedidos/{pedido_id}/etiqueta", data={
         "csrf_token": token, "telefone_destinatario": "(16) 99999-8888"})
     assert resposta.status_code == 302
+    # A primeira chamada conclui a geração assíncrona; a segunda obtém o PDF.
+    token = re.search(r'name="csrf_token" value="([^"]+)"',
+                      client.get("/admin/produtos").get_data(as_text=True)).group(1)
+    resposta = client.post(f"/admin/pedidos/{pedido_id}/etiqueta",
+                           data={"csrf_token": token})
+    assert resposta.status_code == 302
     with app.app_context():
         assert db.session.get(Usuario, cliente_id).telefone == "16999998888"
         assert db.session.get(Pedido, pedido_id).etiqueta_id == "etq-cad"
