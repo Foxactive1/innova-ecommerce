@@ -103,9 +103,9 @@
                     {% else %}
                     <form method="post" action="{{ url_for('admin.gerar_etiqueta_admin', pedido_id=pedido.id) }}" class="mb-2">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button class="btn btn-primary w-100" type="submit"><i class="fa-solid fa-tag me-1"></i>Retomar geração da etiqueta</button>
+                        <button class="btn btn-primary w-100" type="submit"><i class="fa-solid fa-tag me-1"></i>{% if pedido.etiqueta_status == 'gerada' %}Obter PDF da etiqueta{% else %}Retomar geração da etiqueta{% endif %}</button>
                     </form>
-                    <p class="small text-muted">A etapa já concluída está salva; retomar não compra outra etiqueta.</p>
+                    <p class="small text-muted">{% if pedido.etiqueta_status == 'gerada' %}O Melhor Envio processa a geração de forma assíncrona. Aguarde alguns minutos e tente obter o PDF novamente.{% else %}A etapa já concluída está salva; retomar não compra outra etiqueta.{% endif %}</p>
                     {% endif %}
                     <form method="post" action="{{ url_for('admin.atualizar_rastreio_admin', pedido_id=pedido.id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
