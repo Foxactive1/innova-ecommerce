@@ -3,10 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="InNovaEcom - E-commerce moderno e intuitivo">
-    <meta name="keywords" content="ecommerce, compras, produtos, tecnologia, moda">
+    <meta name="description" content="{% block meta_description %}Encontre produtos para o seu dia a dia no InNovaEcom. Catálogo organizado, compra protegida e experiência responsiva.{% endblock %}">
+    <meta name="robots" content="{% block robots %}index,follow{% endblock %}">
     <meta name="author" content="InNovaIdeia">
-    <title>{% block title %}InNovaEcom{% endblock %}</title>
+    <link rel="canonical" href="{% block canonical %}{{ request.base_url }}{% endblock %}">
+
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:site_name" content="InNovaEcom">
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}{{ self.title()|striptags }}{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}{{ self.meta_description()|striptags }}{% endblock %}">
+    <meta property="og:url" content="{% block og_url %}{{ self.canonical()|striptags }}{% endblock %}">
+
+    <title>{% block title %}InNovaEcom | Compre Online com Praticidade e Segurança{% endblock %}</title>
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
@@ -15,6 +24,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     {% block extra_css %}{% endblock %}
+    {% block structured_data %}{% endblock %}
     <script>
         try {
             document.documentElement.setAttribute(
@@ -118,11 +128,6 @@
                 <div class="col-lg-4 mb-4">
                     <h4 class="fw-bold mb-3"><i class="fa-solid fa-bag-shopping me-2"></i>InNovaEcom</h4>
                     <p class="text-light">Uma experiência de compras simples, transparente e segura.</p>
-                    <div class="d-flex gap-3 mt-4">
-                        <a href="#" class="text-white" aria-label="Facebook"><i class="fab fa-facebook fa-lg"></i></a>
-                        <a href="#" class="text-white" aria-label="Instagram"><i class="fab fa-instagram fa-lg"></i></a>
-                        <a href="#" class="text-white" aria-label="LinkedIn"><i class="fab fa-linkedin fa-lg"></i></a>
-                    </div>
                 </div>
                 <div class="col-lg-2 col-md-4 mb-4">
                     <h5 class="fw-bold mb-3">Links Rápidos</h5>
@@ -181,10 +186,10 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/cart.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script defer src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/cart.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/main.js') }}"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>
