@@ -119,14 +119,27 @@ def test_fluxo_completo_e_idempotencia(app, client, monkeypatch):
     with app.app_context():
         pedido = db.session.get(Pedido, pedido_id)
         assert pedido.etiqueta_id == "etq-123"
-        assert pedido.codigo_rastreio == "AA123456789BR"
-        assert pedido.etiqueta_url.endswith("etiqueta.pdf")
-        assert pedido.status == "processando"
+        assert pedido.etiqueta_status == "gerada"
+        assert pedido.etiqueta_url is None
+        assert pedido.status == "confirmado"
     urls = [url for url, _ in chamadas]
     assert urls == [
         "https://sandbox.melhorenvio.com.br/api/v2/me/cart",
         "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/checkout",
         "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/generate",
+    ]
+
+    # A geração é assíncrona: em um segundo clique solicita o PDF,
+    # sem repetir carrinho, checkout ou geração.
+    assert _post(client, f"/admin/pedidos/{pedido_id}/etiqueta").status_code == 302
+    with app.app_context():
+        pedido = db.session.get(Pedido, pedido_id)
+        assert pedido.etiqueta_id == "etq-123"
+        assert pedido.codigo_rastreio == "AA123456789BR"
+        assert pedido.etiqueta_url.endswith("etiqueta.pdf")
+        assert pedido.status == "processando"
+    urls = [url for url, _ in chamadas]
+    assert urls[-2:] == [
         "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/print",
         "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/tracking",
     ]
